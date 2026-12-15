@@ -1,0 +1,7 @@
+{
+  "passes": [
+    { "type": "pixelate", "enabled": true, "params": { "pixelSize": 3, "snapCamera": true } },
+    { "type": "outline", "enabled": true, "params": {} },
+    { "type": "palette", "enabled": false, "params": { "palette": "sweetie-16", "dither": "bayer4", "ditherStrength": 0.3 } }
+  ]
+}

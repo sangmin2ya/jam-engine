@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "root": {
+    "id": "p_coin",
+    "name": "Coin",
+    "type": "primitive",
+    "tags": ["coin"],
+    "position": [0, 0.6, 0],
+    "rotation": [90, 0, 0],
+    "scale": [0.6, 0.12, 0.6],
+    "props": { "shape": "cylinder", "color": "#ffd23f", "metalness": 0.6, "roughness": 0.3, "emissive": "#3a2a00" },
+    "components": [
+      { "type": "Spinner", "props": { "speed": 180, "axis": "z" } },
+      { "type": "Bobber", "props": { "height": 0.15 } },
+      { "type": "SphereCollider", "props": { "radius": 0.8, "isTrigger": true } }
+    ]
+  }
+}
