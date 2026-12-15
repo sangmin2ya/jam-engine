@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useCameraQuat, useFlySpeed } from '../camera';
+import { useShallow } from 'zustand/react/shallow';
 import { useEditor, getState, setState, savePref, GAME_RESOLUTIONS, type Tool } from '../store';
 import { Icon } from '../ui/Icon';
 import { NumberField, Select, useDismiss, useMenu } from '../ui/fields';
@@ -20,7 +22,7 @@ function setView(patch: Partial<ReturnType<typeof getState>['view']>) {
 }
 
 export function Viewport() {
-  const s = useEditor();
+  const s = useEditor(useShallow((st) => ({ bridge: st.bridge, compare: st.compare, detached: st.detached, gameRes: st.gameRes, overlays: st.overlays, playing: st.playing, projectKind: st.projectKind, view: st.view, viewportNonce: st.viewportNonce })));
   const outer = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0, x: 0, y: 0 });
   const live = s.playing || s.projectKind === 'compat';
@@ -69,14 +71,14 @@ export function Viewport() {
         )}
         {!gameView && s.bridge && <ViewGizmo />}
         {s.detached && <div className="viewport-badge">에디터 카메라 (F8로 게임 카메라 복귀)</div>}
-        {!live && s.view.view === 'scene' && s.bridge && <div className="viewport-speed" title="우클릭+휠로 비행 속도 조절">speed {s.flySpeed.toFixed(1)}</div>}
+        {!live && s.view.view === 'scene' && s.bridge && <FlySpeed />}
       </div>
     </div>
   );
 }
 
 function ViewportToolbar({ live, gameView }: { live: boolean; gameView: boolean }) {
-  const s = useEditor();
+  const s = useEditor(useShallow((st) => ({ bridge: st.bridge, colliderEdit: st.colliderEdit, compare: st.compare, detached: st.detached, gameRes: st.gameRes, is2D: st.is2D, ortho: st.ortho, overlays: st.overlays, pivotMode: st.pivotMode, snap: st.snap, space: st.space, tool: st.tool, view: st.view })));
   const [snapOpen, setSnapOpen] = useState<false | { x: number; y: number }>(false);
   const bar = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -234,8 +236,13 @@ function rotateByInverse(q: number[], v: [number, number, number]): [number, num
   return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x];
 }
 
-function ViewGizmo() {
-  const q = useEditor((s) => s.cameraQuat);
+function FlySpeed() {
+  const speed = useFlySpeed();
+  return <div className="viewport-speed" title="우클릭+휠로 비행 속도 조절">speed {speed.toFixed(1)}</div>;
+}
+
+const ViewGizmo = memo(function ViewGizmo() {
+  const q = useCameraQuat();
   const is2D = useEditor((s) => s.is2D);
   if (is2D) return null;
   const axes = [
@@ -251,8 +258,8 @@ function ViewGizmo() {
     <svg className="view-gizmo" width={90} height={90} viewBox="-45 -45 90 90">
       <circle r={42} className="vg-bg" />
       {axes.filter((a) => a.label).map((a) => <line key={'l' + a.label} x1={0} y1={0} x2={a.p[0] * R} y2={-a.p[1] * R} stroke={a.color} strokeWidth={2} />)}
-      {axes.map((a, i) => (
-        <g key={i} className="vg-axis" onClick={() => getState().bridge?.setView(a.view)} transform={`translate(${a.p[0] * R} ${-a.p[1] * R})`}>
+      {axes.map((a) => (
+        <g key={a.view} className="vg-axis" onClick={() => getState().bridge?.setView(a.view)} transform={`translate(${a.p[0] * R} ${-a.p[1] * R})`}>
           <title>{a.view}</title>
           <circle r={a.label ? 8 : 6} fill={a.label ? a.color : 'transparent'} stroke={a.color} strokeWidth={a.label ? 0 : 1.5} opacity={a.p[2] < -0.1 ? 0.55 : 1} />
           {a.label && <text textAnchor="middle" dy={3.5} fontSize={10} fontWeight={700} fill="#111">{a.label}</text>}
@@ -260,4 +267,4 @@ function ViewGizmo() {
       ))}
     </svg>
   );
-}
+});

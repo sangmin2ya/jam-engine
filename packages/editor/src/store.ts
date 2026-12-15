@@ -103,8 +103,6 @@ export interface EditorState {
   ortho: boolean;
   colliderEdit: boolean;
   detached: boolean;
-  cameraQuat: [number, number, number, number];
-  flySpeed: number;
   gameRes: GameRes;
   overlays: { thirds: boolean; safe: boolean };
   compare: { active: boolean; image: string | null; split: number };
@@ -170,8 +168,6 @@ export const useEditor = create<EditorState>(() => ({
   ortho: false,
   colliderEdit: false,
   detached: false,
-  cameraQuat: [0, 0, 0, 1],
-  flySpeed: 6,
   gameRes: loadPref('gameRes', GAME_RESOLUTIONS[1]),
   overlays: loadPref('overlays', { thirds: false, safe: false }),
   compare: { active: false, image: null, split: 0.5 },

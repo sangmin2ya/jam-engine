@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DockviewReact, DockviewDefaultTab, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelProps, type IDockviewPanelHeaderProps } from 'dockview-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useEditor, setState, getState, isAnyDirty, isDocDirty, isPipelineDirty } from './store';
 import { Icon } from './ui/Icon';
 import { NumberField, useMenu } from './ui/fields';
@@ -94,7 +95,7 @@ export function App() {
 }
 
 function TopBar() {
-  const s = useEditor();
+  const s = useEditor(useShallow((st) => ({ docKind: st.docKind, docPath: st.docPath, paused: st.paused, playing: st.playing, projectKind: st.projectKind, timeScale: st.timeScale, view: st.view, docDirty: isDocDirty(st) })));
   const menu = useMenu();
   const menus: Record<string, () => Parameters<typeof menu.open>[1]> = {
     scene: () => [
@@ -119,7 +120,7 @@ function TopBar() {
     ],
   };
   const hoverSwitch = (key: string) => (e: React.MouseEvent) => { if (menu.openKey && menu.openKey !== key) menu.open(e, menus[key](), key); };
-  const dirty = isDocDirty(s);
+  const dirty = s.docDirty;
   const workspace = s.view.view === 'game' ? 'game' : 'scene';
   const setWorkspace = (w: 'scene' | 'game' | 'pipeline') => {
     const view = { ...getState().view, view: w === 'scene' ? ('scene' as const) : ('game' as const) };
@@ -187,7 +188,7 @@ function dirtyList(s: ReturnType<typeof getState>) {
 }
 
 function StatusBar() {
-  const s = useEditor();
+  const s = useEditor(useShallow((st) => ({ bridgeMode: st.bridgeMode, projectName: st.projectName, selection: st.selection, dirty: dirtyList(st).join(', ') })));
   return (
     <div className="statusbar">
       <span>{s.projectName}</span>
@@ -195,7 +196,7 @@ function StatusBar() {
       <span>{s.bridgeMode ? `viewport: ${s.bridgeMode}` : '연결 중…'}</span>
       {s.selection.length > 0 && <><span className="sep">|</span><span>{s.selection.length}개 선택</span></>}
       <span className="grow" />
-      {dirtyList(s).length > 0 && <span className="dirty-note">저장 안 됨: {dirtyList(s).join(', ')}</span>}
+      {s.dirty && <span className="dirty-note">저장 안 됨: {s.dirty}</span>}
     </div>
   );
 }

@@ -90,7 +90,6 @@ class Bridge {
   private fpsTime = performance.now();
   private dragStart: { proxy: Matrix4; items: { obj: Object3D; world: Matrix4; before: Trs }[] } | null = null;
   private rectEl: HTMLDivElement | null = null;
-  private lastCamEmit = 0;
 
   constructor(mode: Mode, opts: { renderer: WebGLRenderer; scene: Scene; camera: () => Camera; game?: Game | null; pipeline?: RenderPipeline | null }) {
     this.mode = mode;
@@ -424,10 +423,17 @@ class Bridge {
     this.setViewOptions({});
   }
 
+  /** coalesce camera changes to one event per animation frame (the axis gizmo follows smoothly, and the final pose is never dropped) */
+  private camEmitQueued = false;
   private emitCameraThrottled() {
-    const now = performance.now();
-    if (now - this.lastCamEmit < 50) return;
-    this.lastCamEmit = now;
+    if (this.camEmitQueued) return;
+    this.camEmitQueued = true;
+    requestAnimationFrame(() => {
+      this.camEmitQueued = false;
+      this.emitCamera();
+    });
+  }
+  private emitCamera() {
     const q = this.editorCam.camera.quaternion;
     this.emit('camera', { quat: [q.x, q.y, q.z, q.w], ortho: this.editorCam.orthographic, mode2D: this.editorCam.mode2D, speed: this.editorCam.flySpeed });
   }
@@ -771,6 +777,10 @@ class Bridge {
     this.colHandles.update(cam);
     this.camHelper?.update();
     this.grid.visible = sceneView && this.view.grid;
+    // fade radius grows with the camera's height above the grid plane so zooming out keeps a grid
+    const gu = (this.grid.material as any).uniforms;
+    const h = Math.abs(gu.uPlane.value === 0 ? cam.position.y : cam.position.z);
+    gu.uFade.value = Math.max(60, h * 4);
     this.selBoxes.group.visible = sceneView;
     this.controls.getHelper().visible = sceneView && this.controls.enabled;
     if (this.camHelper) this.camHelper.visible = sceneView;

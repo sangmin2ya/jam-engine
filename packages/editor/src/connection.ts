@@ -2,11 +2,11 @@
 import type { BridgeAPI } from '@jam/runtime/bridge';
 import { handleDrop, onFsEvent, onTransformed, onTransforming, select, setComponentProps, syncLocked } from './actions';
 import { findNode, sceneToPrefab } from './doc';
+import { setCamera } from './camera';
 import { handleKey } from './shortcuts';
 import { getState, isDocDirty, isPipelineDirty, log, setState, type LiveNode } from './store';
 
 let liveTimer: any = null;
-let camRaf = 0;
 
 function onEvent(event: string, raw: any): any {
   // copy into this window's realm
@@ -27,8 +27,7 @@ function onEvent(event: string, raw: any): any {
       return;
     }
     case 'camera':
-      cancelAnimationFrame(camRaf);
-      camRaf = requestAnimationFrame(() => setState({ cameraQuat: data.quat, flySpeed: data.speed }));
+      setCamera({ quat: data.quat, speed: data.speed });
       return;
     case 'key':
       return handleKey(data, true);

@@ -162,8 +162,10 @@ export class EditorCamera {
       cam.updateMatrixWorld();
     }
     this.persp.aspect = this.aspect;
-    this.persp.near = Math.max(0.01, this.distance * 0.005);
-    this.persp.far = Math.max(2000, this.distance * 50);
+    // keep far/near bounded (~5000:1). A tiny near plane wrecks depth precision, and since it used to
+    // follow the orbit distance, the precision changed on every camera move (grid/ground flicker).
+    this.persp.near = MathUtils.clamp(this.distance * 0.01, 0.05, 2);
+    this.persp.far = Math.max(500, this.distance * 40);
     this.persp.updateProjectionMatrix();
     const s = this.orthoSize();
     Object.assign(this.ortho, { left: -s * this.aspect, right: s * this.aspect, top: s, bottom: -s });

@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useEditor, setState, getState, type LiveNode } from '../store';
 import { Icon, LIVE_ICONS, NODE_ICONS } from '../ui/Icon';
 import { useMenu } from '../ui/fields';
@@ -355,7 +356,13 @@ function findName(nodes: NodeData[], id: string): string | null {
 }
 
 function MetaPopup({ id, x, y, onClose }: { id: string; x: number; y: number; onClose: () => void }) {
-  return (
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [onClose]);
+  // portaled to <body>: inside the dock it would be painted under later dock groups (FileSystem etc.)
+  return createPortal(
     <div className="popup-backdrop" onPointerDown={onClose}>
       <div className="meta-popup" style={{ left: Math.min(x, innerWidth - 240), top: Math.min(y, innerHeight - 160) }} onPointerDown={(e) => e.stopPropagation()}>
         <div className="meta-title">행 색상</div>
@@ -375,6 +382,7 @@ function MetaPopup({ id, x, y, onClose }: { id: string; x: number; y: number; on
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

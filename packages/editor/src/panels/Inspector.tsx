@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useEditor, getState, setState, type Schemas } from '../store';
 import { Icon, NODE_ICONS } from '../ui/Icon';
 import { Check, ColorField, NumberField, PropList, Row, Section, Select, TextField, VecField, useMenu } from '../ui/fields';
@@ -43,7 +44,7 @@ export function Inspector() {
 }
 
 function NavBar() {
-  const s = useEditor();
+  const s = useEditor(useShallow((st) => ({ doc: st.doc, docPath: st.docPath, nodeBookmarks: st.nodeBookmarks, selHistIndex: st.selHistIndex, selHistory: st.selHistory, selection: st.selection })));
   const id = s.selection[0];
   const node = id && s.doc ? findNode(s.doc, id) : null;
   const marked = id ? s.nodeBookmarks.includes(id) : false;

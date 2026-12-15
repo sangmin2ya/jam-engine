@@ -42,13 +42,21 @@ export function createGrid(): Mesh {
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
+    // The grid lies exactly on y=0 (or z=0), where ground planes usually are too. Without an offset the
+    // two surfaces z-fight and the grid flickers in and out as the camera moves.
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8,
     uniforms: { uPlane: { value: 0 }, uColor: { value: new Color('#8a93a6') }, uFade: { value: 60 } },
     vertexShader: /* glsl */ `
       uniform int uPlane;
+      uniform float uFade;
       varying vec3 vWorld;
       void main() {
-        vec3 p = position * 2000.0;
-        vec3 w = uPlane == 0 ? vec3(p.x, 0.0, p.y) : vec3(p.x, p.y, 0.0);
+        // a camera-centred quad just larger than the fade radius: small triangles keep depth
+        // interpolation precise (a 4000-unit quad z-fought with ground planes)
+        vec3 p = position * uFade * 2.5;
+        vec3 w = uPlane == 0 ? vec3(p.x + cameraPosition.x, 0.0, p.y + cameraPosition.z) : vec3(p.x + cameraPosition.x, p.y + cameraPosition.y, 0.0);
         vWorld = w;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
@@ -77,7 +85,7 @@ export function createGrid(): Mesh {
         if (gl_FragColor.a < 0.01) discard;
       }`,
   });
-  const m = new Mesh(new PlaneGeometry(1, 1), mat);
+  const m = new Mesh(new PlaneGeometry(1, 1, 16, 16), mat);
   m.frustumCulled = false;
   m.renderOrder = -1;
   return mark(m);
