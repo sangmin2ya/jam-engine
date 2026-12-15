@@ -1,0 +1,19 @@
+{
+  "name": "jam-engine",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "examples/*"
+  ],
+  "scripts": {
+    "build:editor": "npm run build -w @jam/editor",
+    "dev:editor": "npm run watch -w @jam/editor",
+    "dev": "npm run dev -w sandbox",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
+  }
+}

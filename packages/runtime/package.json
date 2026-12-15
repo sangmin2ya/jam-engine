@@ -1,0 +1,14 @@
+{
+  "name": "@jam/runtime",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "jam-engine runtime: scene loader, components, colliders, tunables, render pipeline",
+  "exports": {
+    ".": "./src/index.ts",
+    "./compat": "./src/compat.ts",
+    "./bridge": "./src/bridge/index.ts"
+  },
+  "peerDependencies": {
+    "three": ">=0.170.0"
+  }
+}
