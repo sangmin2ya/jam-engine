@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { PropDef } from '@jam/runtime';
 import { useEditor, type SchemaList } from '../store';
 import { walk } from '../doc';
@@ -20,7 +21,7 @@ function evalNum(s: string): number | null {
 }
 
 /** Godot-style number field: drag horizontally to scrub, click to type. */
-export function NumberField({ value, onChange, step = 0.1, min, max, label, labelColor, onCommit }: {
+export function NumberField({ value, onChange, step = 0.1, min, max, label, labelColor, onCommit, noBar }: {
   value: number;
   onChange: (v: number) => void;
   onCommit?: () => void;
@@ -29,12 +30,13 @@ export function NumberField({ value, onChange, step = 0.1, min, max, label, labe
   max?: number;
   label?: string;
   labelColor?: string;
+  noBar?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const drag = useRef<{ x: number; v: number; moved: boolean } | null>(null);
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
-  const hasRange = min !== undefined && max !== undefined && Number.isFinite(min) && Number.isFinite(max);
+  const hasRange = !noBar && min !== undefined && max !== undefined && Number.isFinite(min) && Number.isFinite(max);
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (editing || e.button !== 0) return;
@@ -215,13 +217,13 @@ export function Row({ label, children, tooltip, modified, onReset }: { label: st
     <div className="prop-row" title={tooltip}>
       <div className={'prop-label' + (modified ? ' modified' : '')}>
         <span>{label}</span>
-        {modified && onReset && (
-          <button className="reset-btn" title="기본값으로" onClick={onReset}>
-            <Icon name="rotate-ccw" size={11} />
-          </button>
-        )}
       </div>
       <div className="prop-value">{children}</div>
+      {onReset && (
+        <button className={'reset-btn' + (modified ? '' : ' hidden')} title="기본값으로 되돌리기" onClick={onReset} tabIndex={modified ? 0 : -1}>
+          <Icon name="rotate-ccw" size={12} />
+        </button>
+      )}
     </div>
   );
 }
@@ -325,7 +327,7 @@ export function PropList({ schema, values, onChange, onAction, idPrefix }: {
 }
 
 /** inspector section (foldout) with hover-shortcut data attributes */
-export function Section({ id, title, icon, iconColor, nodeId, compIndex, right, children, dim, headerExtra, onHeaderPointerDown }: {
+export function Section({ id, title, icon, iconColor, nodeId, compIndex, right, children, dim, headerExtra, onHeaderPointerDown, onHeaderContextMenu }: {
   id: string;
   title: ReactNode;
   icon?: string;
@@ -337,6 +339,7 @@ export function Section({ id, title, icon, iconColor, nodeId, compIndex, right, 
   dim?: boolean;
   headerExtra?: ReactNode;
   onHeaderPointerDown?: (e: React.PointerEvent) => void;
+  onHeaderContextMenu?: (e: React.MouseEvent) => void;
 }) {
   const collapsed = useEditor((s) => !!s.collapsedSections[id]);
   const toggle = () => {
@@ -346,7 +349,7 @@ export function Section({ id, title, icon, iconColor, nodeId, compIndex, right, 
   };
   return (
     <div className={'section' + (dim ? ' dim' : '')} data-hover="inspector-section" data-section={id} data-node={nodeId} data-comp={compIndex}>
-      <div className="section-header" onClick={toggle} onPointerDown={onHeaderPointerDown}>
+      <div className="section-header" onClick={toggle} onPointerDown={onHeaderPointerDown} onContextMenu={onHeaderContextMenu}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={12} className="chev" />
         {headerExtra}
         {icon && <Icon name={icon} size={14} color={iconColor} />}
@@ -358,31 +361,83 @@ export function Section({ id, title, icon, iconColor, nodeId, compIndex, right, 
   );
 }
 
-export function Menu({ items, onClose, x, y }: { items: ({ label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; shortcut?: string } | 'sep')[]; onClose: () => void; x: number; y: number }) {
+/** close on outside pointerdown and on Escape (menus, popovers) */
+export function useDismiss(onClose: () => void, ignore?: React.RefObject<HTMLElement | null>[]) {
+  const cb = useRef(onClose);
+  cb.current = onClose;
   useEffect(() => {
-    const h = () => onClose();
-    setTimeout(() => window.addEventListener('pointerdown', h, { once: true }), 0);
-    return () => window.removeEventListener('pointerdown', h);
-  }, [onClose]);
-  const left = Math.min(x, innerWidth - 230);
-  const top = Math.min(y, innerHeight - items.length * 26 - 10);
-  return (
-    <div className="menu" style={{ left, top }} onPointerDown={(e) => e.stopPropagation()}>
+    const down = (e: PointerEvent) => {
+      if (ignore?.some((r) => r.current?.contains(e.target as Node))) return;
+      cb.current();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        cb.current();
+      }
+    };
+    const blur = () => cb.current();
+    const t = setTimeout(() => {
+      window.addEventListener('pointerdown', down, true);
+      window.addEventListener('blur', blur); // clicking into the viewport iframe
+    }, 0);
+    window.addEventListener('keydown', key, true);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('keydown', key, true);
+    };
+  }, []);
+}
+
+type MenuItems = ({ label: string; icon?: string; onClick: () => void; danger?: boolean; disabled?: boolean; shortcut?: string; checked?: boolean } | 'sep')[];
+
+export function Menu({ items, onClose, x, y }: { items: MenuItems; onClose: () => void; x: number; y: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y, ready: false });
+  useDismiss(onClose, [ref]);
+  useLayoutEffect(() => {
+    const r = ref.current!.getBoundingClientRect();
+    const left = Math.max(4, Math.min(x, innerWidth - r.width - 4));
+    const top = y + r.height > innerHeight - 4 ? Math.max(4, innerHeight - r.height - 4) : y;
+    setPos({ left, top, ready: true });
+  }, [x, y]);
+  return createPortal(
+    <div ref={ref} className="menu" style={{ left: pos.left, top: pos.top, visibility: pos.ready ? 'visible' : 'hidden' }}>
       {items.map((it, i) =>
         it === 'sep' ? <div key={i} className="menu-sep" /> : (
-          <button key={i} className={'menu-item' + (it.danger ? ' danger' : '')} disabled={it.disabled} onClick={() => { it.onClick(); onClose(); }}>
-            <span className="menu-icon">{it.icon && <Icon name={it.icon} size={13} />}</span>
+          <button key={i} className={'menu-item' + (it.danger ? ' danger' : '')} disabled={it.disabled} onClick={() => { onClose(); it.onClick(); }}>
+            <span className="menu-icon">{it.checked ? <Icon name="check" size={13} /> : it.icon && <Icon name={it.icon} size={13} />}</span>
             <span className="menu-label">{it.label}</span>
             {it.shortcut && <span className="menu-shortcut">{it.shortcut}</span>}
           </button>
         ),
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
+/**
+ * Context/dropdown menu. Opened from a button (.menu-btn / [data-menu-anchor]) it drops below the
+ * button like a menubar; otherwise it opens at the pointer.
+ */
 export function useMenu() {
-  const [menu, setMenu] = useState<{ x: number; y: number; items: Parameters<typeof Menu>[0]['items'] } | null>(null);
-  const el = menu ? <Menu {...menu} onClose={() => setMenu(null)} /> : null;
-  return { open: (e: { clientX: number; clientY: number }, items: Parameters<typeof Menu>[0]['items']) => setMenu({ x: e.clientX, y: e.clientY, items }), el };
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItems; key?: string } | null>(null);
+  const lastClosed = useRef({ key: '' as string | undefined, t: 0 });
+  const el = menu ? <Menu {...menu} onClose={() => { lastClosed.current = { key: menu.key, t: performance.now() }; setMenu(null); }} /> : null;
+  const open = (e: { clientX: number; clientY: number; currentTarget?: any }, items: MenuItems, key?: string) => {
+    const t = e.currentTarget as HTMLElement | undefined;
+    if (t?.matches?.('.menu-btn, [data-menu-anchor]')) {
+      const r = t.getBoundingClientRect();
+      setMenu({ x: r.left, y: r.bottom + 2, items, key });
+    } else setMenu({ x: e.clientX, y: e.clientY, items, key });
+  };
+  /** menubar buttons: clicking the button of the open menu closes it */
+  const toggle = (e: Parameters<typeof open>[0], items: MenuItems, key: string) => {
+    if (lastClosed.current.key === key && performance.now() - lastClosed.current.t < 250) return;
+    open(e, items, key);
+  };
+  return { open, toggle, el, openKey: menu?.key ?? null, close: () => setMenu(null) };
 }

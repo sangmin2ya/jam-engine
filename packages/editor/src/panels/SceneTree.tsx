@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useEditor, setState, getState, type LiveNode } from '../store';
 import { Icon, LIVE_ICONS, NODE_ICONS } from '../ui/Icon';
 import { useMenu } from '../ui/fields';
+import { ACTIONS, keyOf } from '../shortcuts';
 import {
   addNode,
   createPrefab,
@@ -143,8 +144,8 @@ export function SceneTree() {
     if (live) {
       if (!row) return;
       menu.open(e, [
-        { label: '포커스', icon: 'scan', shortcut: 'F', onClick: () => getState().bridge?.focus([row.id]) },
-        { label: row.active ? '숨기기' : '보이기', icon: 'eye', shortcut: 'A', onClick: () => getState().bridge?.setLive(row.id, 'visible', !row.active) },
+        { label: '포커스', icon: 'scan', shortcut: keyOf('h.focus'), onClick: () => getState().bridge?.focus([row.id]) },
+        { label: row.active ? '숨기기' : '보이기', icon: 'eye', shortcut: keyOf('h.toggleActive'), onClick: () => getState().bridge?.setLive(row.id, 'visible', !row.active) },
       ]);
       return;
     }
@@ -158,9 +159,10 @@ export function SceneTree() {
       'sep',
       ...(row
         ? [
-            { label: '이름 변경', icon: 'pencil', shortcut: 'F2', onClick: () => setState({ renaming: row.id }) },
-            { label: '복제', icon: 'copy', shortcut: 'Ctrl+D', onClick: () => duplicateNodes(ids) },
-            { label: row.active ? '비활성화' : '활성화', icon: 'eye', shortcut: 'A', onClick: () => toggleActive(ids) },
+            { label: '뷰포트에서 포커스', icon: 'scan', shortcut: keyOf('h.focus'), onClick: () => getState().bridge?.focus(ids) },
+            { label: '이름 변경', icon: 'pencil', shortcut: keyOf('edit.rename'), onClick: () => setState({ renaming: row.id }) },
+            { label: '복제', icon: 'copy', shortcut: keyOf('edit.duplicate'), onClick: () => duplicateNodes(ids) },
+            { label: row.active ? '비활성화' : '활성화', icon: 'eye', shortcut: keyOf('h.toggleActive'), onClick: () => toggleActive(ids) },
             { label: bookmarks.includes(row.id) ? '북마크 해제' : '북마크', icon: 'star', onClick: () => toggleBookmark(row.id) },
             { label: row.locked ? '잠금 해제' : '잠금 (뷰포트 선택 방지)', icon: row.locked ? 'lock-open' : 'lock', onClick: () => setEditorMeta(row.id, { locked: !row.locked }) },
             { label: '아이콘·색상…', icon: 'palette', shortcut: 'Alt+클릭', onClick: () => setMetaPopup({ id: row.id, x: e.clientX, y: e.clientY }) },
@@ -170,7 +172,11 @@ export function SceneTree() {
               : { label: '프리팹으로 만들기', icon: 'package', onClick: () => createPrefab(row.id), disabled: docKind === 'prefab' },
             { label: '루트로 이동', icon: 'corner-left-up', onClick: () => reparent(ids, null) },
             'sep' as const,
-            { label: '삭제', icon: 'trash-2', shortcut: 'Del / X', danger: true, onClick: () => deleteNodes(ids) },
+            ...(row.hasChildren ? [{ label: expanded[row.id] ? '접기' : '펼치기', icon: 'chevrons-up-down', shortcut: keyOf('h.expand'), onClick: () => setState({ expanded: { ...getState().expanded, [row.id]: !getState().expanded[row.id] } }) }] : []),
+            { label: '이 노드만 펼치기', icon: 'focus', shortcut: keyOf('h.isolate'), onClick: () => ACTIONS['h.isolate'].run({ scope: 'hierarchy', nodeId: row.id }) },
+            { label: '모두 접기', icon: 'chevrons-down-up', shortcut: keyOf('h.collapseAll'), onClick: () => ACTIONS['h.collapseAll'].run({ scope: 'hierarchy' }) },
+            'sep' as const,
+            { label: '삭제', icon: 'trash-2', shortcut: keyOf('edit.delete', 'h.delete'), danger: true, onClick: () => deleteNodes(ids) },
           ]
         : []),
     ]);
@@ -226,7 +232,7 @@ export function SceneTree() {
         )}
         <div className="search">
           <Icon name="search" size={12} />
-          <input placeholder="이름 / 태그 / 컴포넌트 검색" value={filter} onChange={(e) => setState({ hierarchyFilter: e.target.value })} />
+          <input placeholder="검색" title="이름 · 태그(#tag) · 컴포넌트 이름으로 검색" value={filter} onChange={(e) => setState({ hierarchyFilter: e.target.value })} />
         </div>
         <button className="icon-btn" title="선택 히스토리 뒤로 (Alt+←)" onClick={() => navSelection(-1)}><Icon name="arrow-left" /></button>
         <button className="icon-btn" title="선택 히스토리 앞으로 (Alt+→)" onClick={() => navSelection(1)}><Icon name="arrow-right" /></button>
@@ -334,7 +340,6 @@ export function SceneTree() {
         <MetaPopup id={metaPopup.id} x={metaPopup.x} y={metaPopup.y} onClose={() => setMetaPopup(null)} />
       )}
       {menu.el}
-      <div className="panel-footer hint">E 펼치기 · Shift+E 격리 · A 활성 · F 포커스 · X 삭제 · Alt+클릭 꾸미기 (마우스를 올린 행에 적용)</div>
       {bridgeMode === null && !live && null}
     </div>
   );

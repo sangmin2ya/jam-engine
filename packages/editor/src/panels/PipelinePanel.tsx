@@ -99,7 +99,6 @@ export function PipelinePanel() {
               </div>
               {def && (
                 <div className="pass-body">
-                  {def.description && <div className="hint">{def.description}</div>}
                   <PropList schema={def.params} values={pass.params} idPrefix={`pass:${pass.type}`} onChange={(k, v) => setPassParam(i, k, v)} />
                   {pass.type === 'palette' && <PaletteEditor index={i} params={pass.params ?? {}} />}
                 </div>
@@ -108,7 +107,6 @@ export function PipelinePanel() {
           );
         })}
       </div>
-      <div className="panel-footer hint">드래그로 순서 변경 · Ctrl+S로 src/data/pipeline.json 저장 · 툴바의 비교 버튼으로 전/후 확인</div>
       {menu.el}
     </div>
   );

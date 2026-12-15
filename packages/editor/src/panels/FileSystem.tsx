@@ -124,7 +124,6 @@ export function FileSystem() {
         <button className="icon-btn" title="새로고침" onClick={() => refreshFiles()}><Icon name="refresh-cw" /></button>
       </div>
       <div className="fs-rows">{tree.children.map((c) => render(c, 0))}</div>
-      <div className="panel-footer hint">모델·프리팹·이미지를 뷰포트나 하이어라키로 드래그해 배치</div>
       {menu.el}
     </div>
   );

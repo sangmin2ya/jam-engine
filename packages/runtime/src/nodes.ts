@@ -1,4 +1,5 @@
 import {
+  Euler,
   AmbientLight,
   AnimationClip,
   BoxGeometry,
@@ -117,19 +118,23 @@ export function applyTransform(obj: Object3D, node: Pick<NodeData, 'position' | 
   const r = node.rotation ?? [0, 0, 0];
   const s = node.scale ?? [1, 1, 1];
   obj.position.set(p[0], p[1], p[2]);
-  obj.rotation.set(r[0] * MathUtils.DEG2RAD, r[1] * MathUtils.DEG2RAD, r[2] * MathUtils.DEG2RAD, 'XYZ');
+  obj.rotation.set(r[0] * MathUtils.DEG2RAD, r[1] * MathUtils.DEG2RAD, r[2] * MathUtils.DEG2RAD, EULER_ORDER);
   obj.scale.set(s[0], s[1], s[2]);
 }
 
+/**
+ * Rotation order used for stored degrees. 'YXZ' (yaw → pitch → roll) is Unity's convention, so a
+ * camera aimed by yaw/pitch shows Z = 0 instead of a confusing roll value.
+ */
+export const EULER_ORDER = 'YXZ' as const;
+const _e = new Euler();
+
 export function readTransform(obj: Object3D) {
   const round = (v: number) => Math.round(v * 10000) / 10000;
+  const e = _e.setFromQuaternion(obj.quaternion, EULER_ORDER);
   return {
     position: [round(obj.position.x), round(obj.position.y), round(obj.position.z)] as [number, number, number],
-    rotation: [
-      round(obj.rotation.x * MathUtils.RAD2DEG),
-      round(obj.rotation.y * MathUtils.RAD2DEG),
-      round(obj.rotation.z * MathUtils.RAD2DEG),
-    ] as [number, number, number],
+    rotation: [round(e.x * MathUtils.RAD2DEG), round(e.y * MathUtils.RAD2DEG), round(e.z * MathUtils.RAD2DEG)] as [number, number, number],
     scale: [round(obj.scale.x), round(obj.scale.y), round(obj.scale.z)] as [number, number, number],
   };
 }

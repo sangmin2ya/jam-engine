@@ -109,6 +109,7 @@ class Bridge {
     };
 
     this.controls = new TransformControls(this.editorCam.camera, canvas);
+    this.controls.size = 1.35;
     this.controls.setSize(0.9);
     this.controls.addEventListener('dragging-changed', (e: any) => (this.editorCam.enabled = !e.value && this.inputActive));
     this.controls.addEventListener('mouseDown', () => this.beginDrag());
@@ -815,6 +816,17 @@ class Bridge {
       return new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     };
 
+    // Ctrl (snap invert) is read from pointer events too: the iframe often has no keyboard focus
+    // when the user holds Ctrl and starts dragging the gizmo.
+    const syncCtrl = (e: PointerEvent) => {
+      const held = e.ctrlKey || e.metaKey;
+      if (held !== this.ctrlHeld) {
+        this.ctrlHeld = held;
+        this.applySnap();
+      }
+    };
+    canvas.addEventListener('pointerdown', syncCtrl, true);
+    canvas.addEventListener('pointermove', syncCtrl, true);
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.inputActive) return;
       if (e.button === 0 && !e.altKey) {

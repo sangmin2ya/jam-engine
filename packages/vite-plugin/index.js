@@ -22,13 +22,26 @@ const data = import.meta.glob('/src/data/*.json', { eager: true, import: 'defaul
 for (const m of Object.values(components)) registerModule(m);
 for (const m of Object.values(passes)) registerPassModule(m);
 const strip = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.slice(1), v]));
-setProjectData({
+const project = {
   scenes: strip(scenes),
   prefabs: strip(prefabs),
   pipeline: data['/src/data/pipeline.json'],
   tunables: data['/src/data/tunables.json'],
   overrides: data['/src/data/overrides.json'],
-});
+};
+// Play from the editor: run with the editor's unsaved scene/prefab/pipeline instead of the files
+// on disk, so pressing Play never writes experimental edits (dev only, same-origin iframe).
+if (import.meta.env.DEV) {
+  try {
+    const u = window.parent !== window && window.parent.__JAM_EDITOR__?.unsaved?.();
+    if (u) {
+      Object.assign(project.scenes, u.scenes);
+      Object.assign(project.prefabs, u.prefabs);
+      if (u.pipeline) project.pipeline = u.pipeline;
+    }
+  } catch {}
+}
+setProjectData(project);
 if (import.meta.hot) import.meta.hot.accept();
 `;
 

@@ -1,9 +1,9 @@
 // The viewport iframe's bridge calls window.__JAM_EDITOR__.connect(bridge, mode) on load.
 import type { BridgeAPI } from '@jam/runtime/bridge';
 import { handleDrop, onFsEvent, onTransformed, onTransforming, select, setComponentProps, syncLocked } from './actions';
-import { findNode } from './doc';
+import { findNode, sceneToPrefab } from './doc';
 import { handleKey } from './shortcuts';
-import { getState, log, setState, type LiveNode } from './store';
+import { getState, isDocDirty, isPipelineDirty, log, setState, type LiveNode } from './store';
 
 let liveTimer: any = null;
 let camRaf = 0;
@@ -99,7 +99,20 @@ async function connect(bridge: BridgeAPI, mode: 'edit' | 'play' | 'compat') {
 }
 
 export function installConnection() {
-  (window as any).__JAM_EDITOR__ = { connect };
+  (window as any).__JAM_EDITOR__ = { connect, unsaved };
 }
 
 export { findNode };
+
+/** unsaved documents for a Play session (read by virtual:jam/project inside the game iframe) */
+function unsaved() {
+  const s = getState();
+  if (!s.playing) return null;
+  const out: { scenes: Record<string, unknown>; prefabs: Record<string, unknown>; pipeline?: unknown } = { scenes: {}, prefabs: {} };
+  if (s.doc && s.docPath && isDocDirty(s)) {
+    if (s.docKind === 'prefab') out.prefabs[s.docPath] = sceneToPrefab(s.doc);
+    else out.scenes[s.docPath] = s.doc;
+  }
+  if (isPipelineDirty(s)) out.pipeline = s.pipeline;
+  return JSON.parse(JSON.stringify(out));
+}

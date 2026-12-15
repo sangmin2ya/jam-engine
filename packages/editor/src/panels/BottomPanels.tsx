@@ -21,8 +21,8 @@ export function OutputPanel() {
         <button className="btn small" onClick={() => setState({ logs: [] })}><Icon name="trash" size={12} /> 지우기</button>
         <div className="tb-spacer" />
         {(['log', 'warn', 'error'] as const).map((l) => (
-          <button key={l} className={'tool-btn text' + (filter[l] ? ' active' : '')} onClick={() => setFilter({ ...filter, [l]: !filter[l], ...(l === 'log' ? { info: !filter[l] } : {}) })}>
-            <Icon name={l === 'error' ? 'circle-x' : l === 'warn' ? 'triangle-alert' : 'info'} size={13} /> {l === 'log' ? '' : counts[l]}
+          <button key={l} title={l === 'log' ? '일반 로그' : l === 'warn' ? '경고' : '에러'} className={'filter-btn ' + l + (filter[l] ? '' : ' off')} onClick={() => setFilter({ ...filter, [l]: !filter[l], ...(l === 'log' ? { info: !filter[l] } : {}) })}>
+            <Icon name={l === 'error' ? 'circle-x' : l === 'warn' ? 'triangle-alert' : 'info'} size={13} /> {l === 'log' ? '로그' : counts[l]}
           </button>
         ))}
       </div>
@@ -58,9 +58,8 @@ export function TunablesPanel() {
   return (
     <div className="panel tunables">
       <div className="panel-toolbar">
-        <span className="hint">코드의 tunables('그룹', {'{...}'}) 값을 실시간 조정 → Ctrl+S로 src/data/tunables.json 저장</span>
         <div className="tb-spacer" />
-        <button className={'btn small' + (dirty ? ' primary' : '')} onClick={() => saveAll()}><Icon name="save" size={12} /> 저장</button>
+        <button className={'btn small' + (dirty ? ' primary' : '')} title="src/data/tunables.json에 저장 (Ctrl+S)" onClick={() => saveAll()}><Icon name="save" size={12} /> 저장</button>
       </div>
       <div className="tunables-grid">
         {groups.length === 0 && <div className="empty-hint">등록된 tunables가 없습니다. 예: <code>const cfg = tunables('player', {'{ speed: 5 }'})</code></div>}
@@ -106,7 +105,6 @@ export function StatsPanel() {
           </div>
         ))}
       </div>
-      <div className="hint">드로콜·삼각형은 마지막 프레임 기준 (에디터 헬퍼 포함)</div>
     </div>
   );
 }

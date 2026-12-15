@@ -540,11 +540,16 @@ export async function saveAll() {
 export async function play() {
   const s = getState();
   if (s.playing) return stop();
-  if (s.projectKind === 'engine' && isAnyDirty()) await saveAll();
+  // unsaved edits are handed to the game iframe in memory (connection.ts unsaved()), nothing is written
   setState((st) => ({ playing: true, paused: false, selection: [], liveTree: [], viewportNonce: st.viewportNonce + 1, bridge: null, bridgeMode: null }));
 }
 
 export async function stop() {
+  const s = getState();
+  const kept: string[] = [];
+  if (s.tunablesDirty) kept.push('튜너블');
+  if (isPipelineDirty(s)) kept.push('파이프라인');
+  toast(kept.length ? `플레이 종료: ${kept.join('·')} 변경은 유지됨 (Ctrl+S로 저장) · 인스펙터 변경은 폐기` : '플레이 종료: 플레이 중 인스펙터 변경은 폐기됨');
   setState((st) => ({ playing: false, paused: false, detached: false, selection: [], liveTree: [], viewportNonce: st.viewportNonce + 1, bridge: null, bridgeMode: null }));
 }
 

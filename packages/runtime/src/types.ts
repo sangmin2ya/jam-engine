@@ -34,7 +34,7 @@ export interface NodeData {
   active?: boolean;
   tags?: string[];
   position?: Vec3;
-  /** Euler angles in DEGREES (XYZ order) */
+  /** Euler angles in DEGREES, YXZ order (yaw → pitch → roll, as in Unity) */
   rotation?: Vec3;
   scale?: Vec3;
   props?: Record<string, any>;

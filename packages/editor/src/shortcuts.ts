@@ -23,6 +23,15 @@ import {
   undo,
 } from './actions';
 import { findNode, findParent, walk } from './doc';
+
+function hasChildren(id: string) {
+  const s = getState();
+  if (s.doc) return !!findNode(s.doc, id)?.children?.length;
+  let found = false;
+  const visit = (nodes: any[]): boolean => nodes.some((n) => (n.key === id ? ((found = n.children?.length > 0), true) : visit(n.children ?? [])));
+  visit(s.liveTree);
+  return found;
+}
 import { getState, loadPref, savePref, setState, toast } from './store';
 
 export type Scope = 'global' | 'hierarchy' | 'inspector';
@@ -31,7 +40,8 @@ export interface ActionDef {
   label: string;
   scope: Scope;
   keys: string[];
-  run: (ctx: HoverCtx) => void;
+  /** return false to let the key fall through to the global keymap */
+  run: (ctx: HoverCtx) => unknown;
 }
 
 export interface HoverCtx {
@@ -217,7 +227,10 @@ export const ACTIONS: Record<string, ActionDef> = {
   // ---- hierarchy (hover)
   'h.expand': {
     label: '펼치기/접기', scope: 'hierarchy', keys: ['KeyE'],
-    run: (c) => c.nodeId && setState({ expanded: { ...getState().expanded, [c.nodeId]: !getState().expanded[c.nodeId] } }),
+    run: (c) => {
+      if (!c.nodeId || !hasChildren(c.nodeId)) return false; // leaf: let E fall through to the rotate tool
+      setState({ expanded: { ...getState().expanded, [c.nodeId]: !getState().expanded[c.nodeId] } });
+    },
   },
   'h.isolate': {
     label: '이 노드만 펼치기', scope: 'hierarchy', keys: ['Shift+KeyE'],
@@ -255,10 +268,12 @@ export const ACTIONS: Record<string, ActionDef> = {
     run: (c) => c.nodeId && getState().bridge?.focus([c.nodeId]),
   },
   'h.delete': {
-    label: '삭제', scope: 'hierarchy', keys: ['KeyX'],
+    label: '삭제', scope: 'hierarchy', keys: ['Shift+KeyX'],
     run: (c) => {
       if (!c.nodeId || !editable()) return;
-      deleteNodes(sel().includes(c.nodeId) ? sel() : [c.nodeId]);
+      const ids = sel().includes(c.nodeId) ? sel() : [c.nodeId];
+      deleteNodes(ids);
+      toast(`${ids.length}개 삭제됨 · Ctrl+Z로 되돌리기`);
     },
   },
 
@@ -288,8 +303,12 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   'i.remove': {
-    label: '컴포넌트 제거', scope: 'inspector', keys: ['KeyX'],
-    run: (c) => c.nodeId && c.compIndex !== undefined && editable() && removeComponent(c.nodeId, c.compIndex),
+    label: '컴포넌트 제거', scope: 'inspector', keys: ['Shift+KeyX'],
+    run: (c) => {
+      if (!c.nodeId || c.compIndex === undefined || !editable()) return false;
+      removeComponent(c.nodeId, c.compIndex);
+      toast('컴포넌트 제거됨 · Ctrl+Z로 되돌리기');
+    },
   },
   'i.copy': { label: '컴포넌트 복사', scope: 'inspector', keys: ['Ctrl+KeyC'], run: (c) => c.nodeId && c.compIndex !== undefined && copyComponent(c.nodeId, c.compIndex) },
   'i.paste': {
@@ -327,6 +346,11 @@ export function comboFromEvent(e: { code: string; key?: string; ctrlKey?: boolea
   return [(ctrl || meta) && 'Ctrl', shift && 'Shift', alt && 'Alt', e.code].filter(Boolean).join('+');
 }
 
+/** current (rebindable) shortcut of one or more actions, for menus: keyOf('edit.delete', 'h.delete') → "Delete / Shift+X" */
+export function keyOf(...ids: string[]) {
+  return ids.map((id) => ACTIONS[id]?.keys[0]).filter(Boolean).map((k) => prettyCombo(k!)).join(' / ');
+}
+
 export function prettyCombo(c: string) {
   return c.replace(/Key([A-Z])/g, '$1').replace(/Digit(\d)/g, '$1').replace('ArrowLeft', '←').replace('ArrowRight', '→');
 }
@@ -344,10 +368,7 @@ export function handleKey(e: { code: string; key?: string; ctrlKey?: boolean; me
   // in play mode only modifier combos / function keys reach the editor from the game iframe
   if (ctx.scope === 'hierarchy' || ctx.scope === 'inspector') {
     const a = find(ctx.scope, combo);
-    if (a) {
-      a.run(ctx);
-      return true;
-    }
+    if (a && a.run(ctx) !== false) return true;
   }
   const a = find('global', combo);
   if (a) {

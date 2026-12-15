@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelProps } from 'dockview-react';
-import { useEditor, setState, getState, isAnyDirty, isDocDirty } from './store';
+import { DockviewReact, DockviewDefaultTab, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelProps, type IDockviewPanelHeaderProps } from 'dockview-react';
+import { useEditor, setState, getState, isAnyDirty, isDocDirty, isPipelineDirty } from './store';
 import { Icon } from './ui/Icon';
 import { NumberField, useMenu } from './ui/fields';
 import { SceneTree } from './panels/SceneTree';
@@ -12,7 +12,7 @@ import { OutputPanel, StatsPanel, TunablesPanel } from './panels/BottomPanels';
 import { ACTIONS, prettyCombo, rebind, resetKeymap, comboFromEvent } from './shortcuts';
 import { newScene, play, redo, reloadViewport, saveAll, screenshot, stepFrame, togglePause, undo } from './actions';
 
-const LAYOUT_KEY = 'jam-editor:layout:v1';
+const LAYOUT_KEY = 'jam-editor:layout:v2';
 
 const components: Record<string, React.FunctionComponent<IDockviewPanelProps>> = {
   scene: () => <SceneTree />,
@@ -26,18 +26,26 @@ const components: Record<string, React.FunctionComponent<IDockviewPanelProps>> =
 };
 
 const theme = { name: 'godot', className: 'dockview-theme-godot' };
+const PANEL_TITLES: Record<string, string> = { scene: 'Scene', filesystem: 'FileSystem', viewport: 'Viewport', inspector: 'Inspector', pipeline: 'Pipeline', output: 'Output', tunables: 'Tunables', stats: 'Stats' };
+/** core docks can't be closed (Godot docks have no close button) */
+const CORE = new Set(['scene', 'viewport', 'inspector']);
+function DockTab(props: IDockviewPanelHeaderProps) {
+  return <DockviewDefaultTab {...props} hideClose={CORE.has(props.api.id)} />;
+}
 
 function defaultLayout(api: DockviewApi) {
   api.clear();
   api.addPanel({ id: 'viewport', component: 'viewport', title: 'Viewport' });
   api.addPanel({ id: 'scene', component: 'scene', title: 'Scene', position: { referencePanel: 'viewport', direction: 'left' }, initialWidth: 270 });
   api.addPanel({ id: 'filesystem', component: 'filesystem', title: 'FileSystem', position: { referencePanel: 'scene', direction: 'below' } });
-  api.addPanel({ id: 'inspector', component: 'inspector', title: 'Inspector', position: { referencePanel: 'viewport', direction: 'right' }, initialWidth: 330 });
+  api.addPanel({ id: 'inspector', component: 'inspector', title: 'Inspector', position: { referencePanel: 'viewport', direction: 'right' }, initialWidth: Math.round(Math.min(420, Math.max(320, innerWidth * 0.2))) });
   api.addPanel({ id: 'output', component: 'output', title: 'Output', position: { referencePanel: 'viewport', direction: 'below' }, initialHeight: 230 });
-  api.addPanel({ id: 'pipeline', component: 'pipeline', title: 'Pipeline', position: { referencePanel: 'output', direction: 'within' } });
+  // Pipeline needs height: dock it as a tab beside the Inspector, not in the short bottom strip
+  api.addPanel({ id: 'pipeline', component: 'pipeline', title: 'Pipeline', position: { referencePanel: 'inspector', direction: 'within' }, inactive: true });
   api.addPanel({ id: 'tunables', component: 'tunables', title: 'Tunables', position: { referencePanel: 'output', direction: 'within' } });
   api.addPanel({ id: 'stats', component: 'stats', title: 'Stats', position: { referencePanel: 'output', direction: 'within' } });
   api.getPanel('output')?.api.setActive();
+  api.getPanel('inspector')?.api.setActive();
   api.getPanel('viewport')?.api.setActive();
 }
 
@@ -46,13 +54,14 @@ let dock: DockviewApi | null = null;
 export function focusPanel(id: string) {
   const p = dock?.getPanel(id);
   if (p) p.api.setActive();
-  else if (dock && components[id]) dock.addPanel({ id, component: id, title: id[0].toUpperCase() + id.slice(1), position: { referencePanel: 'viewport', direction: 'right' } });
+  else if (dock && components[id]) dock.addPanel({ id, component: id, title: PANEL_TITLES[id], position: { referencePanel: 'viewport', direction: 'right' } });
 }
 
 export function App() {
   const floating = useEditor((s) => s.floating);
   const toast = useEditor((s) => s.toast);
   const showSettings = useEditor((s) => s.showSettings);
+  const playing = useEditor((s) => s.playing);
 
   const onReady = (e: DockviewReadyEvent) => {
     dock = e.api;
@@ -71,10 +80,10 @@ export function App() {
   };
 
   return (
-    <div className="app">
+    <div className={'app' + (playing ? ' is-playing' : '')}>
       <TopBar />
       <div className="dock-host">
-        <DockviewReact components={components} onReady={onReady} theme={theme as any} defaultRenderer="always" />
+        <DockviewReact components={components} onReady={onReady} theme={theme as any} defaultRenderer="always" defaultTabComponent={DockTab} />
       </div>
       <StatusBar />
       {floating.map((f) => <FloatingComponent key={f.id} {...f} />)}
@@ -87,7 +96,30 @@ export function App() {
 function TopBar() {
   const s = useEditor();
   const menu = useMenu();
-  const dirty = isAnyDirty(s);
+  const menus: Record<string, () => Parameters<typeof menu.open>[1]> = {
+    scene: () => [
+      { label: '새 씬…', icon: 'file-plus', onClick: () => newScene() },
+      { label: '모두 저장', icon: 'save', shortcut: 'Ctrl+S', onClick: () => saveAll() },
+      'sep',
+      { label: '스크린샷 저장 (screenshots/)', icon: 'camera', shortcut: 'F12', onClick: () => screenshot(true) },
+      { label: '스크린샷 다운로드', icon: 'download', onClick: () => screenshot(false) },
+      'sep',
+      { label: '뷰포트 다시 불러오기', icon: 'refresh-cw', onClick: () => reloadViewport() },
+    ],
+    edit: () => [
+      { label: '실행 취소', icon: 'undo-2', shortcut: 'Ctrl+Z', onClick: () => undo(), disabled: !getState().past.length },
+      { label: '다시 실행', icon: 'redo-2', shortcut: 'Ctrl+Y', onClick: () => redo(), disabled: !getState().future.length },
+      'sep',
+      { label: '에디터 설정 · 단축키', icon: 'settings', onClick: () => setState({ showSettings: true }) },
+    ],
+    window: () => [
+      ...Object.keys(components).map((id) => ({ label: PANEL_TITLES[id], icon: 'panel-top', onClick: () => focusPanel(id) })),
+      'sep' as const,
+      { label: '레이아웃 초기화', icon: 'layout-dashboard', onClick: () => dock && defaultLayout(dock) },
+    ],
+  };
+  const hoverSwitch = (key: string) => (e: React.MouseEvent) => { if (menu.openKey && menu.openKey !== key) menu.open(e, menus[key](), key); };
+  const dirty = isDocDirty(s);
   const workspace = s.view.view === 'game' ? 'game' : 'scene';
   const setWorkspace = (w: 'scene' | 'game' | 'pipeline') => {
     const view = { ...getState().view, view: w === 'scene' ? ('scene' as const) : ('game' as const) };
@@ -101,37 +133,20 @@ function TopBar() {
     <div className="topbar">
       <div className="topbar-left">
         <span className="logo"><Icon name="box" size={16} /> jam</span>
-        <button className="menu-btn" onClick={(e) => menu.open(e, [
-          { label: '새 씬…', icon: 'file-plus', onClick: () => newScene() },
-          { label: '모두 저장', icon: 'save', shortcut: 'Ctrl+S', onClick: () => saveAll() },
-          'sep',
-          { label: '스크린샷 저장 (screenshots/)', icon: 'camera', shortcut: 'F12', onClick: () => screenshot(true) },
-          { label: '스크린샷 다운로드', icon: 'download', onClick: () => screenshot(false) },
-          'sep',
-          { label: '뷰포트 다시 불러오기', icon: 'refresh-cw', onClick: () => reloadViewport() },
-        ])}>씬</button>
-        <button className="menu-btn" onClick={(e) => menu.open(e, [
-          { label: '실행 취소', icon: 'undo-2', shortcut: 'Ctrl+Z', onClick: () => undo(), disabled: !s.past.length },
-          { label: '다시 실행', icon: 'redo-2', shortcut: 'Ctrl+Y', onClick: () => redo(), disabled: !s.future.length },
-          'sep',
-          { label: '에디터 설정 · 단축키', icon: 'settings', onClick: () => setState({ showSettings: true }) },
-        ])}>편집</button>
-        <button className="menu-btn" onClick={(e) => menu.open(e, [
-          ...Object.keys(components).map((id) => ({ label: id[0].toUpperCase() + id.slice(1), icon: 'panel-top', onClick: () => focusPanel(id) })),
-          'sep' as const,
-          { label: '레이아웃 초기화', icon: 'layout-dashboard', onClick: () => dock && defaultLayout(dock) },
-        ])}>창</button>
+        {(['scene', 'edit', 'window'] as const).map((k) => (
+          <button key={k} className={'menu-btn' + (menu.openKey === k ? ' open' : '')} onClick={(e) => menu.toggle(e, menus[k](), k)} onMouseEnter={hoverSwitch(k)}>
+            {{ scene: '씬', edit: '편집', window: '창' }[k]}
+          </button>
+        ))}
         <button className="menu-btn" onClick={() => setState({ showSettings: true })}>도움말</button>
       </div>
 
       <div className="topbar-center">
-        {!live && (
-          <div className="workspace-tabs">
-            <button className={workspace === 'scene' ? 'active' : ''} onClick={() => setWorkspace('scene')}><Icon name="box" size={14} /> 3D</button>
-            <button className={workspace === 'game' ? 'active' : ''} onClick={() => setWorkspace('game')}><Icon name="gamepad-2" size={14} /> Game</button>
-            <button onClick={() => setWorkspace('pipeline')}><Icon name="sparkles" size={14} /> Pipeline</button>
-          </div>
-        )}
+        <div className="workspace-tabs">
+          <button className={!live && workspace === 'scene' ? 'active' : ''} disabled={live} title="씬 편집 뷰" onClick={() => setWorkspace('scene')}><Icon name="box" size={14} /> 3D</button>
+          <button className={live || workspace === 'game' ? 'active' : ''} disabled={live} title="게임 카메라 + 렌더 파이프라인 결과" onClick={() => setWorkspace('game')}><Icon name="gamepad-2" size={14} /> Game</button>
+          <button onClick={() => setWorkspace('pipeline')} title="렌더 파이프라인 패널 열기"><Icon name="sparkles" size={14} /> Pipeline</button>
+        </div>
       </div>
 
       <div className="topbar-right">
@@ -148,7 +163,7 @@ function TopBar() {
             <Icon name="step-forward" size={15} />
           </button>
           <div className="timescale" title="타임스케일">
-            <NumberField value={s.timeScale} min={0} max={4} step={0.05} onChange={(v) => { setState({ timeScale: v }); getState().bridge?.setTimeScale(v); }} label="×" />
+            <NumberField value={s.timeScale} min={0} max={4} step={0.05} onChange={(v) => { setState({ timeScale: v }); getState().bridge?.setTimeScale(v); }} label="속도" noBar />
           </div>
         </div>
         <span className={'doc-title' + (dirty ? ' dirty' : '')} title={s.docPath ?? ''}>
@@ -162,6 +177,15 @@ function TopBar() {
   );
 }
 
+function dirtyList(s: ReturnType<typeof getState>) {
+  const out: string[] = [];
+  if (isDocDirty(s)) out.push(s.docPath?.split('/').pop() ?? '씬');
+  if (isPipelineDirty(s)) out.push('pipeline.json');
+  if (s.tunablesDirty) out.push('tunables.json');
+  if (s.overridesDirty) out.push('overrides.json');
+  return out;
+}
+
 function StatusBar() {
   const s = useEditor();
   return (
@@ -171,8 +195,7 @@ function StatusBar() {
       <span>{s.bridgeMode ? `viewport: ${s.bridgeMode}` : '연결 중…'}</span>
       {s.selection.length > 0 && <><span className="sep">|</span><span>{s.selection.length}개 선택</span></>}
       <span className="grow" />
-      {isDocDirty(s) && <span className="dirty-note">저장 안 됨 (Ctrl+S)</span>}
-      <span>Q W E R 도구 · F 포커스 · 우클릭+WASD 비행 · Alt+드래그 궤도 · 휠클릭 팬</span>
+      {dirtyList(s).length > 0 && <span className="dirty-note">저장 안 됨: {dirtyList(s).join(', ')}</span>}
     </div>
   );
 }
@@ -181,6 +204,13 @@ function SettingsDialog() {
   const [capturing, setCapturing] = useState<string | null>(null);
   const [, force] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    if (capturing) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setState({ showSettings: false });
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [capturing]);
   useEffect(() => {
     if (!capturing) return;
     const h = (e: KeyboardEvent) => {
@@ -205,12 +235,13 @@ function SettingsDialog() {
           <button className="icon-btn" onClick={() => setState({ showSettings: false })}><Icon name="x" /></button>
         </div>
         <div className="modal-body">
+          <div className="search"><Icon name="search" size={12} /><input autoFocus placeholder="기능 또는 키 검색" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} /></div>
           <div className="hint">단축키를 클릭하고 새 키를 누르면 바뀝니다. 하이어라키·인스펙터 단축키는 클릭 없이 마우스를 올려둔 대상에 바로 적용됩니다.</div>
           <div className="hint">씬 뷰: 우클릭 드래그 시점 회전 · 우클릭+WASD/QE 비행 (Shift 가속, 휠로 속도) · Alt+좌클릭 궤도 · 휠클릭 팬 · 휠 줌 · 더블클릭 포커스</div>
           {scopes.map(([scope, title]) => (
             <div key={scope} className="keymap-group">
               <div className="keymap-title">{title}</div>
-              {Object.entries(ACTIONS).filter(([, a]) => a.scope === scope).map(([id, a]) => (
+              {Object.entries(ACTIONS).filter(([, a]) => a.scope === scope && (!q || a.label.includes(q) || a.keys.some((k) => prettyCombo(k).toLowerCase().includes(q.toLowerCase())))).map(([id, a]) => (
                 <div key={id} className="keymap-row">
                   <span>{a.label}</span>
                   <button className={'kbd' + (capturing === id ? ' capturing' : '')} onClick={() => setCapturing(id)}>

@@ -88,11 +88,25 @@ try {
   check('Shift+C adds a collider fitted to the mesh', hasCollider === 1);
   await page.screenshot({ path: `${out}/e2e-collider.png` });
 
-  // ---- inspector hover shortcut: X on the collider section removes it
+  // ---- inspector hover shortcut: Shift+X on the collider section removes it
   await page.locator('.section', { has: page.locator('.section-title', { hasText: /Collider/ }) }).locator('.section-header').hover();
-  await page.keyboard.press('x');
+  await page.keyboard.press('Shift+X');
   await page.waitForTimeout(300);
-  check('inspector hover + X removes the hovered component', (await page.locator('.section-title', { hasText: /Collider/ }).count()) === 0);
+  check('inspector hover + Shift+X removes the hovered component', (await page.locator('.section-title', { hasText: /Collider/ }).count()) === 0);
+
+  // ---- context menus open exactly at the pointer, even on low rows (portal, not clipped)
+  for (const name of ['MainCamera', 'Chest']) {
+    const box = await row(name).boundingBox();
+    const px = box.x + 60, py = box.y + box.height / 2;
+    await page.mouse.click(px, py, { button: 'right' });
+    await page.waitForTimeout(200);
+    const m = await page.locator('.menu').boundingBox();
+    const top = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.menu'), [m.x + 20, m.y + m.height - 10]);
+    check(`context menu on ${name} opens at the pointer and is on top`, Math.abs(m.x - px) <= 1 && (Math.abs(m.y - py) <= 1 || m.y + m.height <= 900) && top, `menu ${Math.round(m.x)},${Math.round(m.y)} pointer ${Math.round(px)},${Math.round(py)}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+  }
+  check('Escape closes the context menu', (await page.locator('.menu').count()) === 0);
 
   // ---- duplicate + delete
   await row('Chest').click();
@@ -109,10 +123,10 @@ try {
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/e2e-2d.png` });
   await page.keyboard.press('2');
-  await page.locator('.view-switch button', { hasText: 'Game' }).click();
+  await page.locator('.workspace-tabs button', { hasText: 'Game' }).click();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${out}/e2e-gameview.png` });
-  await page.locator('.view-switch button', { hasText: 'Scene' }).click();
+  await page.locator('.workspace-tabs button', { hasText: '3D' }).click();
 
   // ---- restore the file before play (play auto-saves)
   await page.evaluate(async ([p, text]) => fetch('/__jam/api/file?path=' + p, { method: 'PUT', headers: { 'x-jam-editor': '1' }, body: text }), [SCENE, original]);

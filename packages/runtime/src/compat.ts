@@ -69,7 +69,7 @@ export function resolvePath(root: Object3D, path: string): Object3D | undefined 
 
 export function applyOverride(obj: Object3D, ov: ObjectOverride) {
   if (ov.position) obj.position.fromArray(ov.position);
-  if (ov.rotation) obj.rotation.set(ov.rotation[0] * MathUtils.DEG2RAD, ov.rotation[1] * MathUtils.DEG2RAD, ov.rotation[2] * MathUtils.DEG2RAD);
+  if (ov.rotation) obj.rotation.set(ov.rotation[0] * MathUtils.DEG2RAD, ov.rotation[1] * MathUtils.DEG2RAD, ov.rotation[2] * MathUtils.DEG2RAD, 'YXZ');
   if (ov.scale) obj.scale.fromArray(ov.scale);
   if (ov.visible !== undefined) obj.visible = ov.visible;
   if (ov.camera && (obj as any).isCamera) {

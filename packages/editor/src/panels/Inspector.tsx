@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor, getState, setState, type Schemas } from '../store';
 import { Icon, NODE_ICONS } from '../ui/Icon';
 import { Check, ColorField, NumberField, PropList, Row, Section, Select, TextField, VecField, useMenu } from '../ui/fields';
@@ -22,6 +22,7 @@ import {
   unpackPrefab,
 } from '../actions';
 import { findNode, type NodeData, type SceneData } from '../doc';
+import { ACTIONS, keyOf } from '../shortcuts';
 
 const TRANSFORM_SECTION = 'transform';
 
@@ -33,10 +34,10 @@ export function Inspector() {
   return (
     <div className="panel inspector">
       <NavBar />
+      {playing && <div className="play-strip"><Icon name="play" size={12} fill="currentColor" /> 플레이 중 · 정지하면 여기서 바꾼 값은 사라집니다</div>}
       <div className="inspector-scroll">
         {live ? (selection[0] ? <LiveInspector key={selection[0]} id={selection[0]} /> : <div className="empty-hint">하이어라키나 뷰포트에서 오브젝트를 선택하세요.</div>) : selection.length ? <NodeInspector /> : <SceneSettings />}
       </div>
-      <div className="panel-footer hint">섹션 위에서: E 접기 · Shift+E 격리 · A 활성 · X 제거 · Ctrl+C/V 복사·붙여넣기 · Alt+드래그 분리</div>
     </div>
   );
 }
@@ -167,6 +168,17 @@ function ComponentSection({ node, index, schemas, floating }: { node: NodeData; 
     const id = Math.random().toString(36).slice(2);
     setState((s) => ({ floating: [...s.floating, { id, nodeId: node.id, compIndex: index, x: e.clientX - 150, y: e.clientY - 12 }] }));
   };
+  const items = (): Parameters<typeof menu.open>[1] => [
+          { label: c.enabled === false ? '활성화' : '비활성화', icon: 'power', shortcut: keyOf('i.toggle'), onClick: () => toggleComponent(node.id, index) },
+          { label: '이 섹션만 펼치기', icon: 'focus', shortcut: keyOf('i.isolate'), onClick: () => ACTIONS['i.isolate'].run({ scope: 'inspector', sectionId: floating ? `float:${sectionId}` : sectionId }) },
+          'sep',
+          { label: '복사', icon: 'copy', shortcut: keyOf('i.copy'), onClick: () => copyComponent(node.id, index) },
+          { label: '값 붙여넣기', icon: 'clipboard-paste', shortcut: keyOf('i.paste'), onClick: () => pasteComponent([node.id], index), disabled: !getState().componentClipboard },
+          { label: '초기화', icon: 'rotate-ccw', onClick: () => resetComponent(node.id, index) },
+          { label: '분리 창으로', icon: 'picture-in-picture-2', shortcut: 'Alt+드래그', onClick: () => setState((s) => ({ floating: [...s.floating, { id: Math.random().toString(36).slice(2), nodeId: node.id, compIndex: index, x: 400, y: 200 }] })) },
+          'sep',
+          { label: '제거', icon: 'trash-2', shortcut: keyOf('i.remove'), danger: true, onClick: () => removeComponent(node.id, index) },
+  ];
   return (
     <Section
       id={floating ? `float:${sectionId}` : sectionId}
@@ -178,15 +190,9 @@ function ComponentSection({ node, index, schemas, floating }: { node: NodeData; 
       title={info ? c.type : <span className="missing">{c.type} (없는 컴포넌트)</span>}
       onHeaderPointerDown={onHeaderPointerDown}
       headerExtra={<span onClick={(e) => e.stopPropagation()}><Check value={c.enabled !== false} onChange={() => toggleComponent(node.id, index)} /></span>}
+      onHeaderContextMenu={(e) => { e.preventDefault(); menu.open(e, items()); }}
       right={
-        <button className="icon-btn" onClick={(e) => menu.open(e, [
-          { label: '복사', icon: 'copy', shortcut: 'Ctrl+C', onClick: () => copyComponent(node.id, index) },
-          { label: '값 붙여넣기', icon: 'clipboard-paste', shortcut: 'Ctrl+V', onClick: () => pasteComponent([node.id], index), disabled: !getState().componentClipboard },
-          { label: '초기화', icon: 'rotate-ccw', onClick: () => resetComponent(node.id, index) },
-          { label: '분리 창으로', icon: 'picture-in-picture-2', shortcut: 'Alt+드래그', onClick: () => setState((s) => ({ floating: [...s.floating, { id: Math.random().toString(36).slice(2), nodeId: node.id, compIndex: index, x: 400, y: 200 }] })) },
-          'sep',
-          { label: '제거', icon: 'trash-2', shortcut: 'X', danger: true, onClick: () => removeComponent(node.id, index) },
-        ])}>
+        <button className="icon-btn" title="컴포넌트 메뉴 (헤더 우클릭)" onClick={(e) => menu.open(e, items())}>
           <Icon name="ellipsis-vertical" />
         </button>
       }
@@ -210,7 +216,18 @@ function ComponentSection({ node, index, schemas, floating }: { node: NodeData; 
 function AddComponent({ node, schemas }: { node: NodeData; schemas: Schemas }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const list = Object.entries(schemas.components).filter(([name]) => name.toLowerCase().includes(q.toLowerCase()));
+  const has = new Set((node.components ?? []).map((c) => c.type));
+  const all = Object.entries(schemas.components).filter(([name]) => name.toLowerCase().includes(q.toLowerCase()));
+  const list = [...all.filter(([, i]) => i.collider), ...all.filter(([, i]) => !i.collider)];
+  const firstFree = list.find(([n]) => !has.has(n));
+  const pick = (name: string, info: { collider?: boolean }) => {
+    if (info.collider) {
+      const fit = getState().bridge?.computeColliderFit(node.id);
+      addComponent(node.id, name, fit ? (fit as any)[name] : undefined);
+    } else addComponent(node.id, name);
+    setOpen(false);
+    setQ('');
+  };
   return (
     <div className="add-component">
       <button className="btn wide" onClick={() => setOpen(!open)}><Icon name="plus" size={12} /> 컴포넌트 추가</button>
@@ -218,22 +235,20 @@ function AddComponent({ node, schemas }: { node: NodeData; schemas: Schemas }) {
         <div className="add-component-list">
           <input autoFocus className="text-input" placeholder="검색…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => {
             e.stopPropagation();
-            if (e.key === 'Enter' && list[0]) { addComponent(node.id, list[0][0]); setOpen(false); setQ(''); }
+            if (e.key === 'Enter' && firstFree) { pick(firstFree[0], firstFree[1]); }
             if (e.key === 'Escape') setOpen(false);
           }} />
-          {list.map(([name, info]) => (
-            <button key={name} className="menu-item" onClick={() => {
-              if (info.collider) {
-                const fit = getState().bridge?.computeColliderFit(node.id);
-                addComponent(node.id, name, fit ? (fit as any)[name] : undefined);
-              } else addComponent(node.id, name);
-              setOpen(false);
-              setQ('');
-            }}>
-              <span className="menu-icon"><Icon name={info.icon ?? 'file-code'} size={13} /></span>
-              <span className="menu-label">{name}</span>
-            </button>
+          {list.map(([name, info], i) => (
+            <Fragment key={name}>
+              {(i === 0 || !!list[i - 1][1].collider !== !!info.collider) && <div className="group-label">{info.collider ? '물리 (콜라이더)' : '스크립트'}</div>}
+              <button className="menu-item" disabled={has.has(name)} title={has.has(name) ? '이미 추가됨' : undefined} onClick={() => pick(name, info)}>
+                <span className="menu-icon"><Icon name={info.icon ?? (info.collider ? 'shield' : 'file-code')} size={13} color={info.collider ? '#5cd67a' : '#e8e06a'} /></span>
+                <span className="menu-label">{name}</span>
+                {has.has(name) && <span className="menu-shortcut">추가됨</span>}
+              </button>
+            </Fragment>
           ))}
+          {!list.length && <div className="hint" style={{ padding: 6 }}>'{q}' 컴포넌트가 없습니다. src/components에 클래스를 export하면 여기에 나타납니다.</div>}
         </div>
       )}
     </div>
@@ -335,7 +350,6 @@ function CameraBookmarks() {
   };
   return (
     <Section id="scene:bookmarks" title="View Bookmarks" icon="bookmark" iconColor="#ffb547">
-      <div className="hint">씬 뷰 카메라 위치를 저장해 두고 클릭 한 번으로 돌아갑니다. (씬 파일의 editor 영역에 저장, 게임에는 영향 없음)</div>
       {bookmarks.map((b, i) => (
         <div key={i} className="bookmark-row">
           <button className="btn grow" onClick={() => getState().bridge?.setEditorCamera(b.props)}><Icon name="eye" size={12} /> {b.name}</button>
@@ -388,7 +402,7 @@ function LiveInspector({ id }: { id: string }) {
         <span className="live-name">{info.name || '(이름 없음)'}</span>
         <span className="type-badge">{info.type}</span>
       </div>
-      <div className="hint mono small path">{info.path}</div>
+      {info.path && info.path !== info.name && <div className="hint mono small path">{info.path}</div>}
       {compat && !info.name && <div className="hint warn">이름 없는 오브젝트는 경로(#index)로 저장돼 구조가 바뀌면 어긋날 수 있습니다. 코드에서 name을 지정하세요.</div>}
       <Section
         id={TRANSFORM_SECTION}
