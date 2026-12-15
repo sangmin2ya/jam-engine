@@ -1,5 +1,6 @@
 {
   "name": "jam-engine",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "workspaces": [

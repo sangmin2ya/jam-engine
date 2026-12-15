@@ -1,6 +1,7 @@
 {
   "name": "@jam/editor",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "jam-engine editor UI (prebuilt, served by @jam/vite-plugin at /__editor)",

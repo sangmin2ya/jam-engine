@@ -1,6 +1,7 @@
 {
   "name": "@jam/runtime",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "jam-engine runtime: scene loader, components, colliders, tunables, render pipeline",
   "exports": {
