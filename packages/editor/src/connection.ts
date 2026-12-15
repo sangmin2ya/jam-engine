@@ -1,0 +1,105 @@
+// The viewport iframe's bridge calls window.__JAM_EDITOR__.connect(bridge, mode) on load.
+import type { BridgeAPI } from '@jam/runtime/bridge';
+import { handleDrop, onFsEvent, onTransformed, onTransforming, select, setComponentProps, syncLocked } from './actions';
+import { findNode } from './doc';
+import { handleKey } from './shortcuts';
+import { getState, log, setState, type LiveNode } from './store';
+
+let liveTimer: any = null;
+let camRaf = 0;
+
+function onEvent(event: string, raw: any): any {
+  // copy into this window's realm
+  const data = raw === undefined ? undefined : structuredClone(raw);
+  switch (event) {
+    case 'select':
+      select(data.keys, data.additive);
+      return;
+    case 'transforming':
+      onTransforming(data);
+      return;
+    case 'transformed':
+      onTransformed(data);
+      return;
+    case 'colliderEdited': {
+      const s = getState();
+      if (s.bridgeMode === 'edit') setComponentProps(data.key, data.compIndex, data.values, 'none');
+      return;
+    }
+    case 'camera':
+      cancelAnimationFrame(camRaf);
+      camRaf = requestAnimationFrame(() => setState({ cameraQuat: data.quat, flySpeed: data.speed }));
+      return;
+    case 'key':
+      return handleKey(data, true);
+    case 'log':
+      log(data.level, data.text);
+      return;
+    case 'fs':
+      onFsEvent(data);
+      return;
+    case 'drop':
+      handleDrop(data.asset, data.point);
+      return;
+  }
+}
+
+async function connect(bridge: BridgeAPI, mode: 'edit' | 'play' | 'compat') {
+  bridge.setListener(onEvent);
+  setState({ bridge, bridgeMode: mode, schemas: bridge.schemas() as any });
+  const s = getState();
+  const gameAspect = s.gameRes.w ? s.gameRes.w / s.gameRes.h : 16 / 9;
+  bridge.setGameAspect(gameAspect);
+  bridge.setTool(s.tool);
+  bridge.setSpace(s.space);
+  bridge.setPivotMode(s.pivotMode);
+  bridge.setSnap(s.snap);
+  bridge.setColliderEdit(s.colliderEdit);
+  // re-apply unsaved tunable edits
+  for (const [g, vals] of Object.entries(s.tunableEdits)) for (const [k, v] of Object.entries(vals)) bridge.setTunable(g, k, v);
+
+  clearInterval(liveTimer);
+  if (mode === 'edit') {
+    bridge.set2D(s.is2D);
+    bridge.setProjection(s.ortho);
+    bridge.setViewOptions(s.view);
+    bridge.setPipeline(s.pipeline);
+    if (s.doc) {
+      if (s.docKind === 'prefab' && s.docPath) {
+        // prefab mode: nothing extra, the doc *is* the prefab
+      }
+      await bridge.loadScene(s.doc);
+      bridge.setSelection(getState().selection);
+      syncLocked();
+    }
+  } else {
+    bridge.setViewOptions({ ...s.view, view: 'game' });
+    if (s.projectKind === 'engine') bridge.setPipeline(s.pipeline);
+    bridge.setPaused(s.paused);
+    bridge.setTimeScale(s.timeScale);
+    if (s.detached) bridge.setDetached(true);
+    const poll = () => {
+      const b = getState().bridge;
+      if (!b || b !== bridge) return clearInterval(liveTimer);
+      try {
+        const tree = b.liveTree() as LiveNode[];
+        if (JSON.stringify(tree) !== JSON.stringify(getState().liveTree)) setState({ liveTree: structuredClone(tree) });
+      } catch {
+        clearInterval(liveTimer);
+      }
+    };
+    poll();
+    liveTimer = setInterval(poll, 500);
+    if (mode === 'compat' && !s.pipeline.passes.length) {
+      const p = bridge.getPipeline();
+      if (p) setState({ pipeline: structuredClone(p), savedPipeline: JSON.stringify(p) });
+    }
+  }
+  log('info', `viewport connected (${mode})`);
+}
+
+export function installConnection() {
+  (window as any).__JAM_EDITOR__ = { connect };
+}
+
+export { findNode };

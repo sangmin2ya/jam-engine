@@ -200,8 +200,9 @@ class Bridge {
     this.game?.applySettings(s);
   }
 
+  /** merge unsaved/just-saved prefab data into the project's prefab table */
   setPrefabs(prefabs: Record<string, PrefabData>) {
-    setProjectData({ prefabs: structuredClone(prefabs) });
+    setProjectData({ prefabs: { ...getProjectData().prefabs, ...structuredClone(prefabs) } });
   }
 
   setLocked(ids: string[]) {
@@ -216,8 +217,17 @@ class Bridge {
   setPassParam(index: number, key: string, value: unknown) {
     this.pipeline?.setParam(index, key, structuredClone(value));
   }
+  /** temporary bypass (before/after compare) */
+  private userBypass = false;
   setPipelineBypass(b: boolean) {
-    if (this.pipeline) this.pipeline.bypass = b;
+    this.userBypass = b;
+    this.applyBypass();
+  }
+  /** scene view shows the raw scene unless "pipeline in scene view" is on */
+  private applyBypass() {
+    if (!this.pipeline) return;
+    const sceneView = this.mode === 'edit' ? this.view.view === 'scene' : this.detached;
+    this.pipeline.bypass = this.userBypass || (sceneView && !this.view.pipelineInScene);
   }
   getPipeline(): PipelineData | null {
     return this.pipeline ? plain(this.pipeline.getData()) : null;
@@ -363,6 +373,7 @@ class Bridge {
     this.grid.visible = this.view.grid;
     if (this.game) this.game.renderCamera = this.mode === 'edit' && this.view.view === 'scene' ? this.editorCam.camera : this.detached ? this.editorCam.camera : null;
     this.editorCam.enabled = this.inputActive;
+    this.applyBypass();
     this.refreshGizmo();
   }
 
@@ -637,8 +648,12 @@ class Bridge {
     r.setPixelRatio(1);
     r.setSize(opts.width, opts.height, false);
     updateCameraAspect(cam, opts.width / opts.height);
-    if (this.pipeline) this.pipeline.render(0, cam);
-    else r.render(this.scene, cam);
+    if (this.pipeline) {
+      const prevBypass = this.pipeline.bypass;
+      this.pipeline.bypass = this.userBypass || (opts.view === 'scene' && !this.view.pipelineInScene);
+      this.pipeline.render(0, cam);
+      this.pipeline.bypass = prevBypass;
+    } else r.render(this.scene, cam);
     const url = r.domElement.toDataURL('image/png');
     r.setPixelRatio(prevPR);
     r.setSize(prevSize.x, prevSize.y, false);
