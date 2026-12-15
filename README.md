@@ -105,9 +105,3 @@ attach({ scene, camera, renderer });
     <td width="50%"><img src="docs/images/play.png" alt="플레이 모드와 프로파일러"></td>
   </tr>
 </table>
-
----
-
-## 라이선스
-
-[MIT](LICENSE)
