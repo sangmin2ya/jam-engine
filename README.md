@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" alt="JAM ENGINE" width="560">
+  <img src="docs/logo.svg" alt="JAM ENGINE" width="488">
 </p>
 
 <p align="center">
