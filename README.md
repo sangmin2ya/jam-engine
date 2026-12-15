@@ -113,10 +113,11 @@ attach({ scene, camera, renderer });
 
 ## 사용 라이브러리
 
-| 용도 | 라이브러리 |
-|---|---|
-| 렌더링 | [three.js](https://threejs.org/) |
-| 개발 서버 · 빌드 | [Vite](https://vite.dev/) |
-| 에디터 UI | [React](https://react.dev/), [dockview](https://dockview.dev/), [zustand](https://zustand.docs.pmnd.rs/), [Lucide](https://lucide.dev/) |
-| 언어 | [TypeScript](https://www.typescriptlang.org/) |
-| 테스트 | [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) |
+<table>
+  <tr><td>렌더링</td><td><a href="https://threejs.org/">three.js</a></td></tr>
+  <tr><td>개발 서버 · 빌드</td><td><a href="https://vite.dev/">Vite</a></td></tr>
+  <tr><td>에디터 UI</td><td><a href="https://react.dev/">React</a>, <a href="https://dockview.dev/">dockview</a>, <a href="https://zustand.docs.pmnd.rs/">zustand</a>, <a href="https://lucide.dev/">Lucide</a></td></tr>
+  <tr><td>언어</td><td><a href="https://www.typescriptlang.org/">TypeScript</a></td></tr>
+  <tr><td>테스트</td><td><a href="https://vitest.dev/">Vitest</a>, <a href="https://playwright.dev/">Playwright</a></td></tr>
+  <tr><td>AI 코워커</td><td><a href="https://www.anthropic.com/claude">Claude Fable</a>, <a href="https://www.anthropic.com/claude">Claude Opus</a></td></tr>
+</table>

@@ -113,10 +113,11 @@ attach({ scene, camera, renderer });
 
 ## Built with
 
-| Purpose | Libraries |
-|---|---|
-| Rendering | [three.js](https://threejs.org/) |
-| Dev server · build | [Vite](https://vite.dev/) |
-| Editor UI | [React](https://react.dev/), [dockview](https://dockview.dev/), [zustand](https://zustand.docs.pmnd.rs/), [Lucide](https://lucide.dev/) |
-| Language | [TypeScript](https://www.typescriptlang.org/) |
-| Testing | [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) |
+<table>
+  <tr><td>Rendering</td><td><a href="https://threejs.org/">three.js</a></td></tr>
+  <tr><td>Dev server · build</td><td><a href="https://vite.dev/">Vite</a></td></tr>
+  <tr><td>Editor UI</td><td><a href="https://react.dev/">React</a>, <a href="https://dockview.dev/">dockview</a>, <a href="https://zustand.docs.pmnd.rs/">zustand</a>, <a href="https://lucide.dev/">Lucide</a></td></tr>
+  <tr><td>Language</td><td><a href="https://www.typescriptlang.org/">TypeScript</a></td></tr>
+  <tr><td>Testing</td><td><a href="https://vitest.dev/">Vitest</a>, <a href="https://playwright.dev/">Playwright</a></td></tr>
+  <tr><td>AI coworkers</td><td><a href="https://www.anthropic.com/claude">Claude Fable</a>, <a href="https://www.anthropic.com/claude">Claude Opus</a></td></tr>
+</table>
