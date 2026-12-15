@@ -344,7 +344,11 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .pipeline-list { flex: 1; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
 .pass-card { flex-shrink: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .pass-card.disabled .pass-body { opacity: 0.45; }
-.pass-card.drop-target { outline: 1px dashed var(--line2); }
+.pass-card.dragging { opacity: 0.45; }
+/* insertion line between pass cards while dragging (0 height + negative margins keep the 6px gap) */
+.drop-line { position: relative; height: 0; margin: -3px 0; flex-shrink: 0; pointer-events: none; }
+.drop-line::after { content: ''; position: absolute; left: 0; right: 0; top: -1.5px; height: 3px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 6px var(--accent), 0 0 1px #fff; }
+.drop-line::before { content: ''; position: absolute; left: -2px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .pass-header { display: flex; align-items: center; gap: 4px; padding: 2px 4px; background: var(--bg3); cursor: grab; }
 .pass-header .grip { color: var(--text-faint); }
 .pass-title { font-weight: 600; }

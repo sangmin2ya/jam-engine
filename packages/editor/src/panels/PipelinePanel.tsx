@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { PassData, PipelineData } from '@jam/runtime';
 import { useEditor, getState, toast } from '../store';
 import { Icon } from '../ui/Icon';
@@ -21,6 +21,25 @@ export function PipelinePanel() {
   const pipeline = useEditor((s) => s.pipeline);
   const schemas = useEditor((s) => s.schemas);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  /** insertion slot while dragging: 0 = before the first pass, n = after the last */
+  const [slot, setSlot] = useState<number | null>(null);
+  const endDrag = () => {
+    setDragIdx(null);
+    setSlot(null);
+  };
+  const dropAt = (to: number) => {
+    if (dragIdx === null) return endDrag();
+    const from = dragIdx;
+    const dest = to > from ? to - 1 : to;
+    if (dest !== from)
+      update((p) => {
+        const [m] = p.passes.splice(from, 1);
+        p.passes.splice(dest, 0, m);
+      });
+    endDrag();
+  };
+  // a slot right next to the dragged card would not move it: no line there
+  const showLine = (k: number) => dragIdx !== null && slot === k && k !== dragIdx && k !== dragIdx + 1;
   const [presets, setPresets] = useState<{ name: string; data: PipelineData }[]>([]);
   const menu = useMenu();
 
@@ -68,25 +87,45 @@ export function PipelinePanel() {
         <button className="icon-btn" title={t('현재 스택을 프리셋으로 저장')} onClick={savePreset}><Icon name="save" /></button>
         <button className="icon-btn" title={t('프리셋 삭제')} onClick={(e) => menu.open(e, presets.map((p) => ({ label: p.name, icon: 'trash-2', danger: true, onClick: async () => { if (confirm(t("프리셋 '{name}' 삭제?", { name: p.name }))) { await api.deletePreset(p.name); loadPresets(); } } })))}><Icon name="trash-2" /></button>
       </div>
-      <div className="pipeline-list">
+      <div
+        className="pipeline-list"
+        onDragOver={(e) => {
+          if (dragIdx === null) return;
+          e.preventDefault();
+          // empty space under the last card
+          if (e.target === e.currentTarget) setSlot(pipeline.passes.length);
+        }}
+        onDrop={(e) => {
+          if (dragIdx === null) return;
+          e.preventDefault();
+          dropAt(slot ?? pipeline.passes.length);
+        }}
+      >
         {pipeline.passes.length === 0 && <div className="empty-hint">{t("패스가 없습니다. '패스 추가'로 픽셀화·외곽선·팔레트 등을 쌓아보세요.")}</div>}
         {pipeline.passes.map((pass, i) => {
           const def = schemas?.passes.find((p) => p.name === pass.type);
           return (
+            <Fragment key={i}>
+            {showLine(i) && <div className="drop-line" />}
             <div
-              key={i}
-              className={'pass-card' + (pass.enabled === false ? ' disabled' : '') + (dragIdx !== null && dragIdx !== i ? ' drop-target' : '')}
-              onDragOver={(e) => dragIdx !== null && e.preventDefault()}
-              onDrop={() => {
-                if (dragIdx === null || dragIdx === i) return;
-                update((p) => {
-                  const [m] = p.passes.splice(dragIdx, 1);
-                  p.passes.splice(i, 0, m);
-                });
-                setDragIdx(null);
+              className={'pass-card' + (pass.enabled === false ? ' disabled' : '') + (dragIdx === i ? ' dragging' : '')}
+              onDragOver={(e) => {
+                if (dragIdx === null) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const r = e.currentTarget.getBoundingClientRect();
+                setSlot(e.clientY < r.top + r.height / 2 ? i : i + 1);
               }}
             >
-              <div className="pass-header" draggable onDragStart={() => setDragIdx(i)} onDragEnd={() => setDragIdx(null)}>
+              <div
+                className="pass-header"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move';
+                  setDragIdx(i);
+                }}
+                onDragEnd={endDrag}
+              >
                 <Icon name="grip-vertical" size={13} className="grip" />
                 <button className="icon-btn" title={t('켜기/끄기')} onClick={() => update((p) => (p.passes[i].enabled = p.passes[i].enabled === false))}>
                   <Icon name={pass.enabled === false ? 'eye-off' : 'eye'} />
@@ -105,8 +144,10 @@ export function PipelinePanel() {
                 </div>
               )}
             </div>
+            </Fragment>
           );
         })}
+        {showLine(pipeline.passes.length) && <div className="drop-line" />}
       </div>
       {menu.el}
     </div>
