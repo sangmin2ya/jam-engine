@@ -132,11 +132,16 @@ function PaletteEditor({ index, params }: { index: number; params: Record<string
     toast(t('{n}색 가져옴', { n: list.length }));
   };
 
-  const extract = async (file: File) => {
+  const extract = async (file: Blob) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.src = url;
-    await img.decode();
+    try {
+      await img.decode();
+    } catch {
+      URL.revokeObjectURL(url);
+      return toast(t('이미지를 읽지 못했습니다'));
+    }
     const c = document.createElement('canvas');
     const scale = Math.min(1, 128 / Math.max(img.width, img.height));
     c.width = Math.max(1, Math.round(img.width * scale));
@@ -146,12 +151,78 @@ function PaletteEditor({ index, params }: { index: number; params: Record<string
     const data = g.getImageData(0, 0, c.width, c.height).data;
     const px: number[][] = [];
     for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128) px.push([data[i], data[i + 1], data[i + 2]]);
-    setCustom(medianCut(px, extractN));
+    const list = medianCut(px, extractN);
     URL.revokeObjectURL(url);
+    if (!list.length) return toast(t('이미지에서 색을 찾지 못했습니다'));
+    setCustom(list);
+    toast(t('이미지에서 {n}색 추출', { n: list.length }));
   };
 
+  /** clipboard: an image is quantized like a file, text is read as .hex / .gpl / #rrggbb list */
+  const takeClipboard = async (items: { image?: Blob; text?: string }) => {
+    if (items.image) return extract(items.image);
+    const list = parseHex(items.text ?? '');
+    if (list.length) {
+      setCustom(list.slice(0, 64));
+      return toast(t('{n}색 가져옴', { n: Math.min(64, list.length) }));
+    }
+    toast(t('클립보드에 이미지나 색 코드가 없습니다'));
+  };
+
+  const pasteButton = async () => {
+    try {
+      const entries = await navigator.clipboard.read();
+      for (const it of entries) {
+        const type = it.types.find((ty) => ty.startsWith('image/'));
+        if (type) return takeClipboard({ image: await it.getType(type) });
+      }
+      for (const it of entries) if (it.types.includes('text/plain')) return takeClipboard({ text: await (await it.getType('text/plain')).text() });
+      takeClipboard({});
+    } catch {
+      // permission denied or unsupported: Ctrl+V over the palette still works through the paste event
+      toast(t('클립보드를 읽을 수 없습니다. 팔레트 위에서 Ctrl+V로 붙여넣어 보세요'));
+    }
+  };
+
+  // Ctrl+V while the pointer is over the palette editor (same hover workflow as the other panels)
+  const hover = useRef(false);
+  const take = useRef(takeClipboard);
+  take.current = takeClipboard;
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['color', 'checkbox', 'range', 'button'].includes((el as HTMLInputElement).type)) || el.isContentEditable);
+      if (!hover.current || typing || !e.clipboardData) return;
+      const file = [...e.clipboardData.items].find((i) => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
+      e.preventDefault();
+      take.current(file ? { image: file } : { text: e.clipboardData.getData('text/plain') });
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+  const [dropping, setDropping] = useState(false);
+
   return (
-    <div className="palette-editor">
+    <div
+      className={'palette-editor' + (dropping ? ' dropping' : '')}
+      onPointerEnter={() => (hover.current = true)}
+      onPointerLeave={() => (hover.current = false)}
+      onDragOver={(e) => {
+        if ([...e.dataTransfer.items].some((i) => i.kind === 'file' && i.type.startsWith('image/'))) {
+          e.preventDefault();
+          setDropping(true);
+        }
+      }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={(e) => {
+        const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/'));
+        setDropping(false);
+        if (f) {
+          e.preventDefault();
+          extract(f);
+        }
+      }}
+    >
       <div className="swatches">
         {colors.map((c, i) => (
           <label key={i} className="swatch big" style={{ background: c }} title={c + (name === 'custom' ? t(' (클릭: 변경, 우클릭: 삭제)') : t(' (클릭하면 custom으로 복사 후 편집)'))}
@@ -166,6 +237,7 @@ function PaletteEditor({ index, params }: { index: number; params: Record<string
       <div className="btn-row">
         <button className="btn small" onClick={() => fileRef.current?.click()}><Icon name="upload" size={12} /> {t('.hex 가져오기')}</button>
         <button className="btn small" onClick={() => imgRef.current?.click()}><Icon name="image" size={12} /> {t('이미지에서 추출')}</button>
+        <button className="btn small" title={t('클립보드의 이미지에서 색 추출, 또는 색 코드 붙여넣기 (팔레트 위에서 Ctrl+V)')} onClick={pasteButton}><Icon name="clipboard-paste" size={12} /> {t('붙여넣기')}</button>
         <input className="tiny-num" type="number" min={2} max={64} value={extractN} onChange={(e) => setExtractN(Number(e.target.value) || 16)} title={t('추출할 색 수')} />
         <button className="btn small" onClick={() => { navigator.clipboard.writeText(colors.map((c) => c.slice(1)).join('\n')); toast(t('.hex 형식으로 복사됨')); }}><Icon name="copy" size={12} /> {t('복사')}</button>
       </div>

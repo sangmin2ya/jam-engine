@@ -199,10 +199,10 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .popover-title { padding: 2px 10px 6px; font-weight: 600; display: flex; flex-direction: column; gap: 2px; }
 .popover { position: fixed; z-index: 2000; width: 240px; background: #2a303a; border: 1px solid #14181d; border-radius: 4px; padding: 6px 0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
 .popover .prop-row { padding-left: 10px; }
-.meta-popup { position: fixed; width: 230px; background: #2a303a; border: 1px solid #14181d; border-radius: 6px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); }
+.meta-popup { position: fixed; width: max-content; box-sizing: border-box; background: #2a303a; border: 1px solid #14181d; border-radius: 6px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); }
 .meta-title { color: var(--text-dim); font-size: 11px; margin: 2px 2px 5px; text-transform: uppercase; letter-spacing: 0.5px; }
-.meta-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 8px; }
-.meta-color, .meta-icon { height: 22px; border-radius: 4px; border: 1px solid var(--line2); cursor: pointer; display: grid; place-items: center; background: var(--bg3); color: var(--text-dim); }
+.meta-grid { display: grid; grid-template-columns: repeat(8, 26px); gap: 4px; margin-bottom: 8px; }
+.meta-color, .meta-icon { height: 24px; width: 26px; padding: 0; min-width: 0; box-sizing: border-box; border-radius: 4px; border: 1px solid var(--line2); cursor: pointer; display: grid; place-items: center; background: var(--bg3); color: var(--text-dim); }
 .meta-color:hover, .meta-icon:hover { outline: 2px solid var(--accent); }
 
 .toast { position: fixed; bottom: 36px; left: 50%; transform: translateX(-50%); background: #2a303a; border: 1px solid var(--accent); padding: 7px 16px; border-radius: 5px; z-index: 3000; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); pointer-events: none; }
@@ -255,6 +255,10 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .bookmark { display: inline-flex; align-items: center; gap: 4px; background: var(--bg3); border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; cursor: pointer; font-size: 11.5px; color: var(--text); }
 .bookmark svg { color: var(--warn); }
 .bookmark.active { border-color: var(--accent); background: var(--accent-dim); }
+.bookmark { padding-right: 3px; }
+.bookmark-x { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; margin-left: 1px; color: var(--text-faint); }
+.bookmark .bookmark-x svg { color: inherit; }
+.bookmark-x:hover { background: rgba(255, 255, 255, 0.14); color: var(--text); }
 .live-banner { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: rgba(92, 214, 122, 0.12); color: var(--green); font-size: 11.5px; border-bottom: 1px solid var(--line); }
 
 /* ---------------------------------------------------------------- filesystem */
@@ -423,3 +427,4 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .info-table td:first-child { color: var(--text-dim); width: 110px; }
 .info-table a { color: var(--accent); text-decoration: none; }
 .info-table a:hover { text-decoration: underline; }
+.palette-editor.dropping { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 4px; }

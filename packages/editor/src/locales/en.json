@@ -237,7 +237,6 @@
   "이름 · 태그(#tag) · 컴포넌트 이름으로 검색": "Search by name, tag (#tag) or component name",
   "선택 히스토리 뒤로 (Alt+←)": "Selection history back (Alt+←)",
   "선택 히스토리 앞으로 (Alt+→)": "Selection history forward (Alt+→)",
-  "클릭: 선택 / 우클릭: 해제": "Click: select / right-click: remove",
   "플레이 중: 실행 중인 씬 (라이브)": "Playing: running scene (live)",
   "호환 모드: 실행 중인 씬 (라이브)": "Compat mode: running scene (live)",
   "활성/비활성 (A)": "Active/inactive (A)",
@@ -281,5 +280,13 @@
   "버전": "Version",
   "라이선스": "License",
   "만든 사람": "Author",
-  "연락처": "Contact"
+  "연락처": "Contact",
+  "이미지를 읽지 못했습니다": "Could not read the image",
+  "이미지에서 색을 찾지 못했습니다": "No colors found in the image",
+  "이미지에서 {n}색 추출": "Extracted {n} colors from the image",
+  "클립보드에 이미지나 색 코드가 없습니다": "The clipboard has no image or color codes",
+  "클립보드를 읽을 수 없습니다. 팔레트 위에서 Ctrl+V로 붙여넣어 보세요": "Cannot read the clipboard. Try Ctrl+V with the pointer over the palette",
+  "클립보드의 이미지에서 색 추출, 또는 색 코드 붙여넣기 (팔레트 위에서 Ctrl+V)": "Extract colors from a clipboard image, or paste color codes (Ctrl+V over the palette)",
+  "붙여넣기": "Paste",
+  "클릭: 선택 / x 또는 우클릭: 해제": "Click: select / x or right-click: remove"
 }

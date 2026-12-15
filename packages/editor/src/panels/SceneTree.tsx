@@ -257,8 +257,20 @@ export function SceneTree() {
             const name = r?.name ?? (doc ? findName(doc.nodes, id) : null);
             if (!name) return null;
             return (
-              <button key={id} className={'bookmark' + (selSet.has(id) ? ' active' : '')} onClick={() => select([id])} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); toggleBookmark(id); }} title={t('클릭: 선택 / 우클릭: 해제')}>
+              <button key={id} className={'bookmark' + (selSet.has(id) ? ' active' : '')} onClick={() => select([id])} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); toggleBookmark(id); }} title={t('클릭: 선택 / x 또는 우클릭: 해제')}>
                 <Icon name="star" size={11} /> {name}
+                <span
+                  className="bookmark-x"
+                  role="button"
+                  title={t('북마크 해제')}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleBookmark(id);
+                  }}
+                >
+                  <Icon name="x" size={10} />
+                </span>
               </button>
             );
           })}
@@ -376,7 +388,7 @@ function MetaPopup({ id, x, y, onClose }: { id: string; x: number; y: number; on
   // portaled to <body>: inside the dock it would be painted under later dock groups (FileSystem etc.)
   return createPortal(
     <div className="popup-backdrop" onPointerDown={onClose}>
-      <div className="meta-popup" style={{ left: Math.min(x, innerWidth - 240), top: Math.min(y, innerHeight - 160) }} onPointerDown={(e) => e.stopPropagation()}>
+      <div className="meta-popup" style={{ left: Math.max(4, Math.min(x, innerWidth - 260)), top: Math.max(4, Math.min(y, innerHeight - 190)) }} onPointerDown={(e) => e.stopPropagation()}>
         <div className="meta-title">{t('행 색상')}</div>
         <div className="meta-grid">
           {ROW_COLORS.map((c) => (
