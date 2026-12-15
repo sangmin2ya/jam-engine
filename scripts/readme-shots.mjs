@@ -6,6 +6,9 @@ const base = process.argv[2] ?? 'http://localhost:5173';
 const out = process.argv[3] ?? 'docs/images';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+// checks below look for Korean UI text: pin the editor language
+await page.addInitScript(() => localStorage.getItem('jam.lang') || localStorage.setItem('jam.lang', '"ko"'));
+
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(base + '/__editor/');
 await page.waitForFunction(() => document.querySelector('.scene-tree .tree-row'), null, { timeout: 30000 });

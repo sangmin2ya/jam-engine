@@ -20,6 +20,7 @@ import {
   unpackPrefab,
 } from '../actions';
 import { findParent, type NodeData } from '../doc';
+import { t } from '../i18n';
 
 interface Row {
   id: string;
@@ -148,7 +149,7 @@ export function SceneTree() {
     'sep' as const,
     { label: 'Camera', icon: 'video', onClick: () => addNode('camera', { parentId }) },
     { label: 'Sprite', icon: 'image', onClick: () => addNode('sprite', { parentId }) },
-    { label: 'Marker (스폰/웨이포인트)', icon: 'map-pin', onClick: () => addNode('marker', { parentId }) },
+    { label: t('Marker (스폰/웨이포인트)'), icon: 'map-pin', onClick: () => addNode('marker', { parentId }) },
   ];
 
   const onContext = (e: React.MouseEvent, row: Row | null) => {
@@ -156,8 +157,8 @@ export function SceneTree() {
     if (live) {
       if (!row) return;
       menu.open(e, [
-        { label: '포커스', icon: 'scan', shortcut: keyOf('h.focus'), onClick: () => getState().bridge?.focus([row.id]) },
-        { label: row.active ? '숨기기' : '보이기', icon: 'eye', shortcut: keyOf('h.toggleActive'), onClick: () => getState().bridge?.setLive(row.id, 'visible', !row.active) },
+        { label: t('포커스'), icon: 'scan', shortcut: keyOf('h.focus'), onClick: () => getState().bridge?.focus([row.id]) },
+        { label: row.active ? t('숨기기') : t('보이기'), icon: 'eye', shortcut: keyOf('h.toggleActive'), onClick: () => getState().bridge?.setLive(row.id, 'visible', !row.active) },
       ]);
       return;
     }
@@ -165,30 +166,30 @@ export function SceneTree() {
     const ids = row ? (selection.includes(row.id) ? selection : [row.id]) : [];
     menu.open(e, [
       {
-        label: row ? '자식 노드 추가…' : '노드 추가…', icon: 'plus',
+        label: row ? t('자식 노드 추가…') : t('노드 추가…'), icon: 'plus',
         onClick: () => setTimeout(() => menu.open(e, addMenuItems(row?.id ?? null)), 0),
       },
       'sep',
       ...(row
         ? [
-            { label: '뷰포트에서 포커스', icon: 'scan', shortcut: keyOf('h.focus'), onClick: () => getState().bridge?.focus(ids) },
-            { label: '이름 변경', icon: 'pencil', shortcut: keyOf('edit.rename'), onClick: () => setState({ renaming: row.id }) },
-            { label: '복제', icon: 'copy', shortcut: keyOf('edit.duplicate'), onClick: () => duplicateNodes(ids) },
-            { label: row.active ? '비활성화' : '활성화', icon: 'eye', shortcut: keyOf('h.toggleActive'), onClick: () => toggleActive(ids) },
-            { label: bookmarks.includes(row.id) ? '북마크 해제' : '북마크', icon: 'star', onClick: () => toggleBookmark(row.id) },
-            { label: row.locked ? '잠금 해제' : '잠금 (뷰포트 선택 방지)', icon: row.locked ? 'lock-open' : 'lock', onClick: () => setEditorMeta(row.id, { locked: !row.locked }) },
-            { label: '아이콘·색상…', icon: 'palette', shortcut: 'Alt+클릭', onClick: () => setMetaPopup({ id: row.id, x: e.clientX, y: e.clientY }) },
+            { label: t('뷰포트에서 포커스'), icon: 'scan', shortcut: keyOf('h.focus'), onClick: () => getState().bridge?.focus(ids) },
+            { label: t('이름 변경'), icon: 'pencil', shortcut: keyOf('edit.rename'), onClick: () => setState({ renaming: row.id }) },
+            { label: t('복제'), icon: 'copy', shortcut: keyOf('edit.duplicate'), onClick: () => duplicateNodes(ids) },
+            { label: row.active ? t('비활성화') : t('활성화'), icon: 'eye', shortcut: keyOf('h.toggleActive'), onClick: () => toggleActive(ids) },
+            { label: bookmarks.includes(row.id) ? t('북마크 해제') : t('북마크'), icon: 'star', onClick: () => toggleBookmark(row.id) },
+            { label: row.locked ? t('잠금 해제') : t('잠금 (뷰포트 선택 방지)'), icon: row.locked ? 'lock-open' : 'lock', onClick: () => setEditorMeta(row.id, { locked: !row.locked }) },
+            { label: t('아이콘·색상…'), icon: 'palette', shortcut: t('Alt+클릭'), onClick: () => setMetaPopup({ id: row.id, x: e.clientX, y: e.clientY }) },
             'sep' as const,
             row.prefab
-              ? { label: '프리팹 풀기 (Unpack)', icon: 'package-open', onClick: () => unpackPrefab(row.id) }
-              : { label: '프리팹으로 만들기', icon: 'package', onClick: () => createPrefab(row.id), disabled: docKind === 'prefab' },
-            { label: '루트로 이동', icon: 'corner-left-up', onClick: () => reparent(ids, null) },
+              ? { label: t('프리팹 풀기 (Unpack)'), icon: 'package-open', onClick: () => unpackPrefab(row.id) }
+              : { label: t('프리팹으로 만들기'), icon: 'package', onClick: () => createPrefab(row.id), disabled: docKind === 'prefab' },
+            { label: t('루트로 이동'), icon: 'corner-left-up', onClick: () => reparent(ids, null) },
             'sep' as const,
-            ...(row.hasChildren ? [{ label: expanded[row.id] ? '접기' : '펼치기', icon: 'chevrons-up-down', shortcut: keyOf('h.expand'), onClick: () => setState({ expanded: { ...getState().expanded, [row.id]: !getState().expanded[row.id] } }) }] : []),
-            { label: '이 노드만 펼치기', icon: 'focus', shortcut: keyOf('h.isolate'), onClick: () => ACTIONS['h.isolate'].run({ scope: 'hierarchy', nodeId: row.id }) },
-            { label: '모두 접기', icon: 'chevrons-down-up', shortcut: keyOf('h.collapseAll'), onClick: () => ACTIONS['h.collapseAll'].run({ scope: 'hierarchy' }) },
+            ...(row.hasChildren ? [{ label: expanded[row.id] ? t('접기') : t('펼치기'), icon: 'chevrons-up-down', shortcut: keyOf('h.expand'), onClick: () => setState({ expanded: { ...getState().expanded, [row.id]: !getState().expanded[row.id] } }) }] : []),
+            { label: t('이 노드만 펼치기'), icon: 'focus', shortcut: keyOf('h.isolate'), onClick: () => ACTIONS['h.isolate'].run({ scope: 'hierarchy', nodeId: row.id }) },
+            { label: t('모두 접기'), icon: 'chevrons-down-up', shortcut: keyOf('h.collapseAll'), onClick: () => ACTIONS['h.collapseAll'].run({ scope: 'hierarchy' }) },
             'sep' as const,
-            { label: '삭제', icon: 'trash-2', shortcut: keyOf('edit.delete', 'h.delete'), danger: true, onClick: () => deleteNodes(ids) },
+            { label: t('삭제'), icon: 'trash-2', shortcut: keyOf('edit.delete', 'h.delete'), danger: true, onClick: () => deleteNodes(ids) },
           ]
         : []),
     ]);
@@ -238,16 +239,16 @@ export function SceneTree() {
     <div className="panel scene-tree" onContextMenu={(e) => onContext(e, null)}>
       <div className="panel-toolbar">
         {!live && (
-          <button className="icon-btn" title="노드 추가" onClick={(e) => menu.open(e, addMenuItems(null))}>
+          <button className="icon-btn" title={t('노드 추가')} onClick={(e) => menu.open(e, addMenuItems(null))}>
             <Icon name="plus" />
           </button>
         )}
         <div className="search">
           <Icon name="search" size={12} />
-          <input placeholder="검색" title="이름 · 태그(#tag) · 컴포넌트 이름으로 검색" value={filter} onChange={(e) => setState({ hierarchyFilter: e.target.value })} />
+          <input placeholder={t('검색')} title={t('이름 · 태그(#tag) · 컴포넌트 이름으로 검색')} value={filter} onChange={(e) => setState({ hierarchyFilter: e.target.value })} />
         </div>
-        <button className="icon-btn" title="선택 히스토리 뒤로 (Alt+←)" onClick={() => navSelection(-1)}><Icon name="arrow-left" /></button>
-        <button className="icon-btn" title="선택 히스토리 앞으로 (Alt+→)" onClick={() => navSelection(1)}><Icon name="arrow-right" /></button>
+        <button className="icon-btn" title={t('선택 히스토리 뒤로 (Alt+←)')} onClick={() => navSelection(-1)}><Icon name="arrow-left" /></button>
+        <button className="icon-btn" title={t('선택 히스토리 앞으로 (Alt+→)')} onClick={() => navSelection(1)}><Icon name="arrow-right" /></button>
       </div>
       {showBookmarks && (
         <div className="bookmark-bar">
@@ -256,14 +257,14 @@ export function SceneTree() {
             const name = r?.name ?? (doc ? findName(doc.nodes, id) : null);
             if (!name) return null;
             return (
-              <button key={id} className={'bookmark' + (selSet.has(id) ? ' active' : '')} onClick={() => select([id])} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); toggleBookmark(id); }} title="클릭: 선택 / 우클릭: 해제">
+              <button key={id} className={'bookmark' + (selSet.has(id) ? ' active' : '')} onClick={() => select([id])} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); toggleBookmark(id); }} title={t('클릭: 선택 / 우클릭: 해제')}>
                 <Icon name="star" size={11} /> {name}
               </button>
             );
           })}
         </div>
       )}
-      {live && <div className="live-banner"><Icon name={playing ? 'play' : 'plug'} size={12} /> {playing ? '플레이 중: 실행 중인 씬 (라이브)' : '호환 모드: 실행 중인 씬 (라이브)'}</div>}
+      {live && <div className="live-banner"><Icon name={playing ? 'play' : 'plug'} size={12} /> {playing ? t('플레이 중: 실행 중인 씬 (라이브)') : t('호환 모드: 실행 중인 씬 (라이브)')}</div>}
       <div className="tree-rows" ref={rowsRef} onDragOver={(e) => onDragOver(e, null)} onDrop={(e) => onDrop(e, null)}>
         {rows.map((row, i) => (
           <div
@@ -335,7 +336,7 @@ export function SceneTree() {
               {row.locked && <Icon name="lock" size={11} className="mini-lock" />}
               <button
                 className="eye"
-                title="활성/비활성 (A)"
+                title={t('활성/비활성 (A)')}
                 onClick={(e) => {
                   e.stopPropagation();
                   live ? getState().bridge?.setLive(row.id, 'visible', !row.active) : toggleActive([row.id]);
@@ -346,7 +347,7 @@ export function SceneTree() {
             </span>
           </div>
         ))}
-        {!rows.length && <div className="empty-hint">{live ? '연결 대기 중…' : doc ? (filter ? '검색 결과 없음' : '노드가 없습니다. + 버튼으로 추가하세요.') : '씬을 열어주세요 (FileSystem에서 .scene.json 더블클릭)'}</div>}
+        {!rows.length && <div className="empty-hint">{live ? t('연결 대기 중…') : doc ? (filter ? t('검색 결과 없음') : t('노드가 없습니다. + 버튼으로 추가하세요.')) : t('씬을 열어주세요 (FileSystem에서 .scene.json 더블클릭)')}</div>}
       </div>
       {metaPopup && (
         <MetaPopup id={metaPopup.id} x={metaPopup.x} y={metaPopup.y} onClose={() => setMetaPopup(null)} />
@@ -376,7 +377,7 @@ function MetaPopup({ id, x, y, onClose }: { id: string; x: number; y: number; on
   return createPortal(
     <div className="popup-backdrop" onPointerDown={onClose}>
       <div className="meta-popup" style={{ left: Math.min(x, innerWidth - 240), top: Math.min(y, innerHeight - 160) }} onPointerDown={(e) => e.stopPropagation()}>
-        <div className="meta-title">행 색상</div>
+        <div className="meta-title">{t('행 색상')}</div>
         <div className="meta-grid">
           {ROW_COLORS.map((c) => (
             <button key={c || 'none'} className="meta-color" style={{ background: c || 'transparent' }} onClick={() => setEditorMeta(id, { color: c || undefined })}>
@@ -384,7 +385,7 @@ function MetaPopup({ id, x, y, onClose }: { id: string; x: number; y: number; on
             </button>
           ))}
         </div>
-        <div className="meta-title">아이콘</div>
+        <div className="meta-title">{t('아이콘')}</div>
         <div className="meta-grid">
           {ROW_ICONS.map((ic) => (
             <button key={ic || 'none'} className="meta-icon" onClick={() => { setEditorMeta(id, { icon: ic || undefined }); onClose(); }}>

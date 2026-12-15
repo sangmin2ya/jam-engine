@@ -4,6 +4,7 @@ import { Icon } from '../ui/Icon';
 import { PropList } from '../ui/fields';
 import { saveAll, setTunable, setPipeline } from '../actions';
 import type { SchemaList } from '../store';
+import { t } from '../i18n';
 
 export function OutputPanel() {
   const logs = useEditor((s) => s.logs);
@@ -18,11 +19,11 @@ export function OutputPanel() {
   return (
     <div className="panel output">
       <div className="panel-toolbar">
-        <button className="btn small" onClick={() => setState({ logs: [] })}><Icon name="trash" size={12} /> 지우기</button>
+        <button className="btn small" onClick={() => setState({ logs: [] })}><Icon name="trash" size={12} /> {t('지우기')}</button>
         <div className="tb-spacer" />
         {(['log', 'warn', 'error'] as const).map((l) => (
-          <button key={l} title={l === 'log' ? '일반 로그' : l === 'warn' ? '경고' : '에러'} className={'filter-btn ' + l + (filter[l] ? '' : ' off')} onClick={() => setFilter({ ...filter, [l]: !filter[l], ...(l === 'log' ? { info: !filter[l] } : {}) })}>
-            <Icon name={l === 'error' ? 'circle-x' : l === 'warn' ? 'triangle-alert' : 'info'} size={13} /> {l === 'log' ? '로그' : counts[l]}
+          <button key={l} title={l === 'log' ? t('일반 로그') : l === 'warn' ? t('경고') : t('에러')} className={'filter-btn ' + l + (filter[l] ? '' : ' off')} onClick={() => setFilter({ ...filter, [l]: !filter[l], ...(l === 'log' ? { info: !filter[l] } : {}) })}>
+            <Icon name={l === 'error' ? 'circle-x' : l === 'warn' ? 'triangle-alert' : 'info'} size={13} /> {l === 'log' ? t('로그') : counts[l]}
           </button>
         ))}
       </div>
@@ -59,10 +60,10 @@ export function TunablesPanel() {
     <div className="panel tunables">
       <div className="panel-toolbar">
         <div className="tb-spacer" />
-        <button className={'btn small' + (dirty ? ' primary' : '')} title="src/data/tunables.json에 저장 (Ctrl+S)" onClick={() => saveAll()}><Icon name="save" size={12} /> 저장</button>
+        <button className={'btn small' + (dirty ? ' primary' : '')} title={t('src/data/tunables.json에 저장 (Ctrl+S)')} onClick={() => saveAll()}><Icon name="save" size={12} /> {t('저장')}</button>
       </div>
       <div className="tunables-grid">
-        {groups.length === 0 && <div className="empty-hint">등록된 tunables가 없습니다. 예: <code>const cfg = tunables('player', {'{ speed: 5 }'})</code></div>}
+        {groups.length === 0 && <div className="empty-hint">{t('등록된 tunables가 없습니다. 예:')} <code>const cfg = tunables('player', {'{ speed: 5 }'})</code></div>}
         {groups.map((g) => (
           <div key={g.name} className="tunable-group">
             <div className="tunable-title"><Icon name="sliders-horizontal" size={13} /> {g.name}</div>
@@ -75,11 +76,11 @@ export function TunablesPanel() {
 }
 
 const SEGMENTS = [
-  { k: 'scripts', label: '스크립트', color: '#e8e06a' },
-  { k: 'physics', label: '물리', color: '#5cd67a' },
-  { k: 'anim', label: '애니메이션', color: '#c79bff' },
-  { k: 'render', label: '렌더', color: '#699ce8' },
-  { k: 'helpers', label: '에디터 헬퍼', color: '#8b929e' },
+  { k: 'scripts', label: t('스크립트'), color: '#e8e06a' },
+  { k: 'physics', label: t('물리'), color: '#5cd67a' },
+  { k: 'anim', label: t('애니메이션'), color: '#c79bff' },
+  { k: 'render', label: t('렌더'), color: '#699ce8' },
+  { k: 'helpers', label: t('에디터 헬퍼'), color: '#8b929e' },
 ] as const;
 const ms = (v: number | undefined) => (v === undefined ? '-' : v < 0.1 ? v.toFixed(2) : v.toFixed(1));
 
@@ -124,7 +125,7 @@ export function StatsPanel() {
       try { bridge.setProfiling?.(false); } catch {}
     };
   }, [bridge]);
-  if (!stats) return <div className="panel"><div className="empty-hint">연결 대기 중…</div></div>;
+  if (!stats) return <div className="panel"><div className="empty-hint">{t('연결 대기 중…')}</div></div>;
   const cpu = stats.cpu;
   const segTotal = cpu ? SEGMENTS.reduce((a, s) => a + (cpu[s.k] ?? 0), 0) : 0;
   const hist: number[] = stats.history ?? [];
@@ -135,23 +136,23 @@ export function StatsPanel() {
         <div className="stats-col">
           <div className="stats-cards">
             <div className={'stat ' + (stats.fps < 30 ? 'bad' : stats.fps < 55 ? 'warn' : 'good')}><div className="stat-value">{stats.fps}</div><div className="stat-label">FPS</div></div>
-            <div className="stat"><div className="stat-value">{ms(stats.frameMs)}</div><div className="stat-label">프레임 ms (최대 {ms(worst)})</div></div>
+            <div className="stat"><div className="stat-value">{ms(stats.frameMs)}</div><div className="stat-label">{t('프레임 ms (최대 {max})', { max: ms(worst) })}</div></div>
             <div className="stat"><div className="stat-value">{ms(cpu?.total)}</div><div className="stat-label">CPU ms</div></div>
-            <div className="stat"><div className="stat-value">{stats.calls}</div><div className="stat-label">드로콜</div></div>
-            <div className="stat"><div className="stat-value">{stats.triangles >= 10000 ? (stats.triangles / 1000).toFixed(1) + 'k' : stats.triangles}</div><div className="stat-label">삼각형</div></div>
+            <div className="stat"><div className="stat-value">{stats.calls}</div><div className="stat-label">{t('드로우콜')}</div></div>
+            <div className="stat"><div className="stat-value">{stats.triangles >= 10000 ? (stats.triangles / 1000).toFixed(1) + 'k' : stats.triangles}</div><div className="stat-label">{t('삼각형')}</div></div>
           </div>
           <FrameGraph history={hist} />
           {cpu && (
             <>
-              <div className="cpu-bar" title="프레임당 CPU 시간 분해">
+              <div className="cpu-bar" title={t('프레임당 CPU 시간 분해')}>
                 {SEGMENTS.map((s) => <i key={s.k} style={{ flex: Math.max(0.0001, cpu[s.k]), background: s.color }} />)}
               </div>
               <div className="cpu-legend">
                 {SEGMENTS.map((s) => (
                   <span key={s.k}><b style={{ background: s.color }} />{s.label} <em>{ms(cpu[s.k])}</em></span>
                 ))}
-                {stats.render && <span className="sub">렌더 = 씬 {ms(stats.render.scene)} · 노멀 {ms(stats.render.normal)} · 후처리 {ms(stats.render.post)}</span>}
-                {segTotal > 0 && <span className="sub">CPU 제출 시간 기준 (GPU 시간 아님)</span>}
+                {stats.render && <span className="sub">{t('렌더 = 씬 {scene} · 노멀 {normal} · 후처리 {post}', { scene: ms(stats.render.scene), normal: ms(stats.render.normal), post: ms(stats.render.post) })}</span>}
+                {segTotal > 0 && <span className="sub">{t('CPU 제출 시간 기준 (GPU 시간 아님)')}</span>}
               </div>
             </>
           )}
@@ -159,7 +160,7 @@ export function StatsPanel() {
         <div className="stats-col narrow">
           {stats.byType?.length > 0 && (
             <table className="stats-table">
-              <thead><tr><th>컴포넌트 update</th><th>개</th><th>ms</th></tr></thead>
+              <thead><tr><th>{t('컴포넌트 update')}</th><th>{t('개')}</th><th>ms</th></tr></thead>
               <tbody>
                 {stats.byType.map((r: any) => <tr key={r.type}><td>{r.type}</td><td>{r.count}</td><td>{ms(r.ms)}</td></tr>)}
               </tbody>
@@ -167,13 +168,13 @@ export function StatsPanel() {
           )}
           <table className="stats-table">
             <tbody>
-              <tr><td>오브젝트 / 메시</td><td colSpan={2}>{stats.counts?.objects} / {stats.counts?.meshes}</td></tr>
-              <tr><td>조명 (그림자)</td><td colSpan={2}>{stats.counts?.lights} ({stats.counts?.shadowLights})</td></tr>
-              <tr><td>컴포넌트</td><td colSpan={2}>{stats.counts?.components}</td></tr>
-              <tr><td>콜라이더 / 겹침</td><td colSpan={2}>{stats.counts?.colliders} / {stats.counts?.pairs}</td></tr>
-              <tr><td>지오메트리 / 텍스처</td><td colSpan={2}>{stats.geometries} / {stats.textures}</td></tr>
-              <tr><td>셰이더</td><td colSpan={2}>{stats.programs}</td></tr>
-              {stats.heapMB !== null && <tr><td>JS 힙</td><td colSpan={2}>{stats.heapMB} MB</td></tr>}
+              <tr><td>{t('오브젝트 / 메시')}</td><td colSpan={2}>{stats.counts?.objects} / {stats.counts?.meshes}</td></tr>
+              <tr><td>{t('조명 (그림자)')}</td><td colSpan={2}>{stats.counts?.lights} ({stats.counts?.shadowLights})</td></tr>
+              <tr><td>{t('컴포넌트')}</td><td colSpan={2}>{stats.counts?.components}</td></tr>
+              <tr><td>{t('콜라이더 / 겹침')}</td><td colSpan={2}>{stats.counts?.colliders} / {stats.counts?.pairs}</td></tr>
+              <tr><td>{t('지오메트리 / 텍스처')}</td><td colSpan={2}>{stats.geometries} / {stats.textures}</td></tr>
+              <tr><td>{t('셰이더')}</td><td colSpan={2}>{stats.programs}</td></tr>
+              {stats.heapMB !== null && <tr><td>{t('JS 힙')}</td><td colSpan={2}>{stats.heapMB} MB</td></tr>}
             </tbody>
           </table>
         </div>

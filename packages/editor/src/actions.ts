@@ -20,6 +20,7 @@ import {
   walk,
 } from './doc';
 import { getState, isAnyDirty, isDocDirty, isPipelineDirty, jsonOf, log, savePref, setState, toast, type Snapshot } from './store';
+import { t } from './i18n';
 
 // ------------------------------------------------------------------ history
 
@@ -237,7 +238,7 @@ export function deleteNodes(ids = getState().selection) {
   const s = getState();
   if (!s.doc || !ids.length || s.playing) return;
   if (ids.some(isPrefabRoot)) {
-    toast('프리팹 루트는 삭제할 수 없습니다');
+    toast(t('프리팹 루트는 삭제할 수 없습니다'));
     ids = ids.filter((id) => !isPrefabRoot(id));
     if (!ids.length) return;
   }
@@ -249,7 +250,7 @@ export function duplicateNodes(ids = getState().selection) {
   const s = getState();
   if (!s.doc || !ids.length || s.playing) return;
   if (ids.some(isPrefabRoot)) {
-    toast('프리팹 루트는 복제할 수 없습니다');
+    toast(t('프리팹 루트는 복제할 수 없습니다'));
     ids = ids.filter((id) => !isPrefabRoot(id));
     if (!ids.length) return;
   }
@@ -376,7 +377,7 @@ export function copyComponent(id: string, index: number) {
   const c = s.doc && findNode(s.doc, id)?.components?.[index];
   if (!c) return;
   setState({ componentClipboard: { type: c.type, props: structuredClone(c.props ?? {}), enabled: c.enabled } });
-  toast(`${c.type} 복사됨`);
+  toast(t('{name} 복사됨', { name: c.type }));
 }
 
 /** paste: onto a component of the same type = values only, otherwise add as new */
@@ -389,7 +390,7 @@ export function pasteComponent(ids: string[], index?: number) {
     if (target && target.type === clip.type) target.props = structuredClone(clip.props);
     else (n.components ??= []).push({ type: clip.type, props: structuredClone(clip.props) });
   }, 'nodes');
-  toast(`${clip.type} 붙여넣기`);
+  toast(t('{name} 붙여넣기', { name: clip.type }));
 }
 
 /** Shift+C: add a collider that fits the mesh */
@@ -402,7 +403,7 @@ export function addColliderAuto(ids = getState().selection) {
     const type = fit.suggested as 'BoxCollider' | 'SphereCollider' | 'CapsuleCollider';
     addComponent(id, type, fit[type] as any);
   }
-  if (ids.length) toast('콜라이더 추가됨');
+  if (ids.length) toast(t('콜라이더 추가됨'));
 }
 
 export function invokeComponentAction(id: string, index: number, action: string) {
@@ -433,7 +434,7 @@ export async function createPrefab(id: string) {
     loc.list[loc.index] = { id: n.id, name: n.name, type: 'prefab', src: path, position: n.position, rotation: n.rotation, scale: n.scale };
   }, { kind: 'scene' });
   refreshFiles();
-  toast(`프리팹 생성: ${path}`);
+  toast(t('프리팹 생성: {path}', { path }));
 }
 
 export async function unpackPrefab(id: string) {
@@ -476,11 +477,11 @@ export async function onFsEvent(e: { event: string; path: string }) {
     if (text === null) return;
     if (ownWrites.get(e.path) === text) return;
     if (isDocDirty()) {
-      toast('씬 파일이 외부에서 변경됨 (저장하지 않은 변경이 있어 다시 불러오지 않음)');
+      toast(t('씬 파일이 외부에서 변경됨 (저장하지 않은 변경이 있어 다시 불러오지 않음)'));
       return;
     }
     await openDoc(e.path, s.docKind, text);
-    toast('외부 변경을 다시 불러옴');
+    toast(t('외부 변경을 다시 불러옴'));
   }
   if (e.path === 'src/data/pipeline.json' && !isPipelineDirty()) {
     const text = await api.read(e.path).catch(() => null);
@@ -522,7 +523,7 @@ export async function openDoc(path: string, kind: 'scene' | 'prefab', text?: str
 
 export async function confirmDiscard(): Promise<boolean> {
   if (!isDocDirty()) return true;
-  return confirm('저장하지 않은 변경이 있습니다. 버리고 계속할까요?');
+  return confirm(t('저장하지 않은 변경이 있습니다. 버리고 계속할까요?'));
 }
 
 export async function openScene(path: string) {
@@ -532,10 +533,10 @@ export async function openScene(path: string) {
 }
 
 export async function newScene() {
-  const name = prompt('새 씬 이름', 'level');
+  const name = prompt(t('새 씬 이름'), 'level');
   if (!name) return;
   const path = `src/scenes/${name.replace(/[^\w\-가-힣]/g, '_')}.scene.json`;
-  if (getState().files.some((f) => f.path === path)) return toast('이미 있는 이름입니다');
+  if (getState().files.some((f) => f.path === path)) return toast(t('이미 있는 이름입니다'));
   await writeTracked(path, toPrettyJson(emptyScene()));
   await refreshFiles();
   await openScene(path);
@@ -557,15 +558,15 @@ export async function saveAll() {
     tasks.push(writeTracked('src/data/tunables.json', toPrettyJson(merged)));
   }
   if (s.overridesDirty) tasks.push(writeTracked('src/data/overrides.json', toPrettyJson(s.overrides)));
-  if (!tasks.length) return toast('변경 사항 없음');
+  if (!tasks.length) return toast(t('변경 사항 없음'));
   try {
     await Promise.all(tasks);
     setState({ savedDoc: JSON.stringify(s.doc), savedPipeline: JSON.stringify(s.pipeline), tunablesDirty: false, overridesDirty: false });
-    toast('저장됨');
+    toast(t('저장됨'));
     refreshFiles();
   } catch (e: any) {
-    log('error', '저장 실패: ' + e.message);
-    toast('저장 실패: ' + e.message);
+    log('error', t('저장 실패: ') + e.message);
+    toast(t('저장 실패: ') + e.message);
   }
 }
 
@@ -591,10 +592,10 @@ export async function play() {
 export async function stop() {
   const s = getState();
   const kept: string[] = [];
-  if (s.tunablesDirty) kept.push('튜너블');
-  if (isPipelineDirty(s)) kept.push('파이프라인');
-  if (kept.length) toast(`플레이 종료: ${kept.join('·')} 변경은 유지됨 (Ctrl+S로 저장)`);
-  else if (liveEdited) toast('플레이 종료: 플레이 중 인스펙터 변경은 폐기됨');
+  if (s.tunablesDirty) kept.push(t('튜너블'));
+  if (isPipelineDirty(s)) kept.push(t('파이프라인'));
+  if (kept.length) toast(t('플레이 종료: {list} 변경은 유지됨 (Ctrl+S로 저장)', { list: kept.join(' · ') }));
+  else if (liveEdited) toast(t('플레이 종료: 플레이 중 인스펙터 변경은 폐기됨'));
   liveEdited = false;
   setState((st) => ({ playing: false, paused: false, detached: false, selection: editSelection, liveTree: [], viewportNonce: st.viewportNonce + 1, bridge: null, bridgeMode: null }));
 }
@@ -622,14 +623,14 @@ export function reloadViewport() {
 export function applyLiveToScene(key: string, what: 'transform' | { compIndex: number }) {
   const s = getState();
   const info = s.bridge?.inspect(key);
-  if (!info?.jamId || !s.doc) return toast('씬 노드와 연결되지 않은 오브젝트입니다');
-  if (!findNode(s.doc, info.jamId)) return toast('현재 열린 씬에 없는 노드입니다');
+  if (!info?.jamId || !s.doc) return toast(t('씬 노드와 연결되지 않은 오브젝트입니다'));
+  if (!findNode(s.doc, info.jamId)) return toast(t('현재 열린 씬에 없는 노드입니다'));
   if (what === 'transform') setNodeFields([info.jamId], (n) => Object.assign(n, info.transform), 'none');
   else {
     const c = info.components.find((x: any) => x.dataIndex === what.compIndex);
     if (c) setComponentProps(info.jamId, what.compIndex, c.values, 'none');
   }
-  toast('씬에 적용됨 (정지 후 저장하세요)');
+  toast(t('씬에 적용됨 (정지 후 저장하세요)'));
 }
 
 // ------------------------------------------------------------------ compat overrides
@@ -689,7 +690,7 @@ export function alignWithView() {
     s.bridge.setLive(id, 'rotation', trs.rotation);
     if (s.bridgeMode === 'compat') recordOverride(id, { position: trs.position, rotation: trs.rotation });
   }
-  toast('선택 오브젝트를 현재 뷰에 맞춤');
+  toast(t('선택 오브젝트를 현재 뷰에 맞춤'));
 }
 
 export function dropToGround() {
@@ -720,7 +721,7 @@ export async function screenshot(saveToProject = false) {
     const name = `screenshots/shot_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.png`;
     await api.writeBase64(name, url.split(',')[1]);
     refreshFiles();
-    toast(`저장됨: ${name}`);
+    toast(t('저장됨: {name}', { name }));
   } else {
     const a = document.createElement('a');
     a.href = url;
@@ -736,7 +737,7 @@ export function handleDrop(asset: { path: string; kind: string; url?: string }, 
   if (asset.kind === 'model') addNode({ id: '', name, type: 'model', position: point, props: { src: asset.url ?? asset.path } }, { parentId });
   else if (asset.kind === 'prefab') addNode({ id: '', name, type: 'prefab', src: asset.path, position: point }, { parentId });
   else if (asset.kind === 'texture') addNode({ id: '', name, type: 'sprite', position: point, props: { texture: asset.url ?? asset.path } }, { parentId });
-  else toast('이 파일은 씬에 배치할 수 없습니다');
+  else toast(t('이 파일은 씬에 배치할 수 없습니다'));
 }
 
 export { isAnyDirty };

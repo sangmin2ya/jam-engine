@@ -1,6 +1,7 @@
 // Pure helpers for editing scene documents (SceneData). All return new objects or mutate a draft clone.
 import { FORMAT_VERSION } from '@jam/runtime/migrate';
 import type { NodeData, NodeType, SceneData, PrefabData } from '@jam/runtime';
+import { t } from './i18n';
 
 export type { NodeData, NodeType, SceneData, PrefabData };
 
@@ -137,7 +138,7 @@ export function sceneToPrefab(s: SceneData): PrefabData {
   // a prefab has exactly one root; stray top-level nodes (should not happen, see prefabParent) are
   // kept as children of the root rather than silently dropped
   const [root, ...rest] = structuredClone(s.nodes);
-  if (!root) throw new Error('프리팹에는 루트 노드가 하나 있어야 합니다');
+  if (!root) throw new Error(t('프리팹에는 루트 노드가 하나 있어야 합니다'));
   if (rest.length) root.children = [...(root.children ?? []), ...rest];
   return { version: FORMAT_VERSION, root };
 }

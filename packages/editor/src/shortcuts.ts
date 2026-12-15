@@ -23,6 +23,7 @@ import {
   undo,
 } from './actions';
 import { findNode, findParent, walk } from './doc';
+import { t } from './i18n';
 
 function hasChildren(id: string) {
   const s = getState();
@@ -111,12 +112,12 @@ function toggleLiveVisible(keys: string[]) {
 
 export const ACTIONS: Record<string, ActionDef> = {
   // ---- tools
-  'tool.select': { label: '선택 도구', scope: 'global', keys: ['KeyQ'], run: () => setTool('select') },
-  'tool.move': { label: '이동 도구', scope: 'global', keys: ['KeyW'], run: () => setTool('move') },
-  'tool.rotate': { label: '회전 도구', scope: 'global', keys: ['KeyE'], run: () => setTool('rotate') },
-  'tool.scale': { label: '스케일 도구', scope: 'global', keys: ['KeyR'], run: () => setTool('scale') },
+  'tool.select': { label: t('선택 도구'), scope: 'global', keys: ['KeyQ'], run: () => setTool('select') },
+  'tool.move': { label: t('이동 도구'), scope: 'global', keys: ['KeyW'], run: () => setTool('move') },
+  'tool.rotate': { label: t('회전 도구'), scope: 'global', keys: ['KeyE'], run: () => setTool('rotate') },
+  'tool.scale': { label: t('스케일 도구'), scope: 'global', keys: ['KeyR'], run: () => setTool('scale') },
   'space.toggle': {
-    label: '로컬/월드 전환', scope: 'global', keys: ['KeyX'],
+    label: t('로컬/월드 전환'), scope: 'global', keys: ['KeyX'],
     run: () => {
       const space = getState().space === 'local' ? 'world' : 'local';
       setState({ space });
@@ -125,7 +126,7 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   'pivot.toggle': {
-    label: '피벗/센터 전환', scope: 'global', keys: ['KeyZ'],
+    label: t('피벗/센터 전환'), scope: 'global', keys: ['KeyZ'],
     run: () => {
       const pivotMode = getState().pivotMode === 'pivot' ? 'center' : 'pivot';
       setState({ pivotMode });
@@ -133,9 +134,9 @@ export const ACTIONS: Record<string, ActionDef> = {
       toast(pivotMode === 'pivot' ? 'Pivot' : 'Center');
     },
   },
-  'view.focus': { label: '선택 오브젝트 포커스', scope: 'global', keys: ['KeyF'], run: () => focusSelection() },
+  'view.focus': { label: t('선택 오브젝트 포커스'), scope: 'global', keys: ['KeyF'], run: () => focusSelection() },
   'view.2d': {
-    label: '2D 뷰 토글', scope: 'global', keys: ['Digit2'],
+    label: t('2D 뷰 토글'), scope: 'global', keys: ['Digit2'],
     run: () => {
       const is2D = !getState().is2D;
       setState({ is2D });
@@ -143,7 +144,7 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   'view.ortho': {
-    label: '원근/직교 전환', scope: 'global', keys: ['Digit5'],
+    label: t('원근/직교 전환'), scope: 'global', keys: ['Digit5'],
     run: () => {
       const ortho = !getState().ortho;
       setState({ ortho });
@@ -151,7 +152,7 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   'view.gameToggle': {
-    label: 'Scene/Game 뷰 전환', scope: 'global', keys: ['Ctrl+Digit2'],
+    label: t('Scene/Game 뷰 전환'), scope: 'global', keys: ['Ctrl+Digit2'],
     run: () => {
       const s = getState();
       const view = { ...s.view, view: s.view.view === 'scene' ? ('game' as const) : ('scene' as const) };
@@ -160,61 +161,61 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   // ---- edit
-  'edit.undo': { label: '실행 취소', scope: 'global', keys: ['Ctrl+KeyZ'], run: () => undo() },
-  'edit.redo': { label: '다시 실행', scope: 'global', keys: ['Ctrl+KeyY', 'Ctrl+Shift+KeyZ'], run: () => redo() },
-  'file.save': { label: '저장', scope: 'global', keys: ['Ctrl+KeyS'], run: () => saveAll() },
-  'edit.duplicate': { label: '복제', scope: 'global', keys: ['Ctrl+KeyD'], run: () => editable() && duplicateNodes() },
-  'edit.delete': { label: '삭제', scope: 'global', keys: ['Delete'], run: () => editable() && deleteNodes() },
-  'edit.rename': { label: '이름 변경', scope: 'global', keys: ['F2'], run: () => sel()[0] && editable() && setState({ renaming: sel()[0] }) },
-  'select.none': { label: '선택 해제', scope: 'global', keys: ['Escape'], run: () => select([]) },
+  'edit.undo': { label: t('실행 취소'), scope: 'global', keys: ['Ctrl+KeyZ'], run: () => undo() },
+  'edit.redo': { label: t('다시 실행'), scope: 'global', keys: ['Ctrl+KeyY', 'Ctrl+Shift+KeyZ'], run: () => redo() },
+  'file.save': { label: t('저장'), scope: 'global', keys: ['Ctrl+KeyS'], run: () => saveAll() },
+  'edit.duplicate': { label: t('복제'), scope: 'global', keys: ['Ctrl+KeyD'], run: () => editable() && duplicateNodes() },
+  'edit.delete': { label: t('삭제'), scope: 'global', keys: ['Delete'], run: () => editable() && deleteNodes() },
+  'edit.rename': { label: t('이름 변경'), scope: 'global', keys: ['F2'], run: () => sel()[0] && editable() && setState({ renaming: sel()[0] }) },
+  'select.none': { label: t('선택 해제'), scope: 'global', keys: ['Escape'], run: () => select([]) },
   'select.all': {
-    label: '전체 선택', scope: 'global', keys: ['Ctrl+KeyA'],
+    label: t('전체 선택'), scope: 'global', keys: ['Ctrl+KeyA'],
     run: () => {
       const d = getState().doc;
       if (d) select(d.nodes.map((n) => n.id));
     },
   },
-  'nav.back': { label: '선택 히스토리 뒤로', scope: 'global', keys: ['Alt+ArrowLeft'], run: () => navSelection(-1) },
-  'nav.forward': { label: '선택 히스토리 앞으로', scope: 'global', keys: ['Alt+ArrowRight'], run: () => navSelection(1) },
+  'nav.back': { label: t('선택 히스토리 뒤로'), scope: 'global', keys: ['Alt+ArrowLeft'], run: () => navSelection(-1) },
+  'nav.forward': { label: t('선택 히스토리 앞으로'), scope: 'global', keys: ['Alt+ArrowRight'], run: () => navSelection(1) },
   // ---- play
-  'play.toggle': { label: '플레이/정지', scope: 'global', keys: ['Ctrl+KeyP'], run: () => play() },
-  'play.pause': { label: '일시정지', scope: 'global', keys: ['Ctrl+Shift+KeyP'], run: () => togglePause() },
-  'play.step': { label: '프레임 스텝', scope: 'global', keys: ['Ctrl+Alt+KeyP'], run: () => stepFrame() },
+  'play.toggle': { label: t('플레이/정지'), scope: 'global', keys: ['Ctrl+KeyP'], run: () => play() },
+  'play.pause': { label: t('일시정지'), scope: 'global', keys: ['Ctrl+Shift+KeyP'], run: () => togglePause() },
+  'play.step': { label: t('프레임 스텝'), scope: 'global', keys: ['Ctrl+Alt+KeyP'], run: () => stepFrame() },
   'play.detach': {
-    label: '플레이 중 에디터 카메라 분리', scope: 'global', keys: ['F8'],
+    label: t('플레이 중 에디터 카메라 분리'), scope: 'global', keys: ['F8'],
     run: () => {
       const s = getState();
       if (!s.playing && s.bridgeMode !== 'compat') return;
       const detached = !s.detached;
       setState({ detached });
       s.bridge?.setDetached(detached);
-      toast(detached ? '에디터 카메라 (F8로 복귀)' : '게임 카메라');
+      toast(detached ? t('에디터 카메라 (F8로 복귀)') : t('게임 카메라'));
     },
   },
   // ---- camera / placement
-  'camera.alignWithView': { label: '선택을 현재 뷰에 맞추기', scope: 'global', keys: ['Ctrl+Shift+KeyF'], run: () => alignWithView() },
+  'camera.alignWithView': { label: t('선택을 현재 뷰에 맞추기'), scope: 'global', keys: ['Ctrl+Shift+KeyF'], run: () => alignWithView() },
   'camera.alignViewTo': {
-    label: '뷰를 선택에 맞추기', scope: 'global', keys: ['Alt+Shift+KeyF'],
+    label: t('뷰를 선택에 맞추기'), scope: 'global', keys: ['Alt+Shift+KeyF'],
     run: () => {
       const s = getState();
       if (s.selection[0]) s.bridge?.alignViewToNode(s.selection[0]);
     },
   },
-  'transform.drop': { label: '바닥에 붙이기', scope: 'global', keys: ['End'], run: () => dropToGround() },
-  'screenshot': { label: '스크린샷 (Game 해상도)', scope: 'global', keys: ['F12'], run: () => screenshot(true) },
+  'transform.drop': { label: t('바닥에 붙이기'), scope: 'global', keys: ['End'], run: () => dropToGround() },
+  'screenshot': { label: t('스크린샷 (Game 해상도)'), scope: 'global', keys: ['F12'], run: () => screenshot(true) },
   // ---- colliders
   'collider.edit': {
-    label: '콜라이더 편집 모드', scope: 'global', keys: ['KeyC'],
+    label: t('콜라이더 편집 모드'), scope: 'global', keys: ['KeyC'],
     run: () => {
       const colliderEdit = !getState().colliderEdit;
       setState({ colliderEdit });
       getState().bridge?.setColliderEdit(colliderEdit);
-      toast(colliderEdit ? '콜라이더 편집 ON' : '콜라이더 편집 OFF');
+      toast(colliderEdit ? t('콜라이더 편집 ON') : t('콜라이더 편집 OFF'));
     },
   },
-  'collider.add': { label: '콜라이더 추가 (메시에 맞춤)', scope: 'global', keys: ['Shift+KeyC'], run: () => editable() && addColliderAuto() },
+  'collider.add': { label: t('콜라이더 추가 (메시에 맞춤)'), scope: 'global', keys: ['Shift+KeyC'], run: () => editable() && addColliderAuto() },
   'collider.toggleShow': {
-    label: '콜라이더 표시 토글', scope: 'global', keys: ['Alt+KeyC'],
+    label: t('콜라이더 표시 토글'), scope: 'global', keys: ['Alt+KeyC'],
     run: () => {
       const s = getState();
       // toggles the setting of the view you are looking at: Game view / play → game colliders
@@ -223,20 +224,20 @@ export const ACTIONS: Record<string, ActionDef> = {
       setState({ view });
       savePref('view', view);
       s.bridge?.setViewOptions(s.bridgeMode === 'edit' ? view : { ...view, view: 'game' });
-      toast(`콜라이더 표시 ${(game ? view.gameColliders : view.colliders) ? '켬' : '끔'}${game ? ' (Game 뷰)' : ''}`);
+      toast(t('콜라이더 표시') + ' ' + ((game ? view.gameColliders : view.colliders) ? t('켬') : t('끔')) + (game ? t(' (Game 뷰)') : ''));
     },
   },
 
   // ---- hierarchy (hover)
   'h.expand': {
-    label: '펼치기/접기', scope: 'hierarchy', keys: ['KeyE'],
+    label: t('펼치기/접기'), scope: 'hierarchy', keys: ['KeyE'],
     run: (c) => {
       if (!c.nodeId || !hasChildren(c.nodeId)) return false; // leaf: let E fall through to the rotate tool
       setState({ expanded: { ...getState().expanded, [c.nodeId]: !getState().expanded[c.nodeId] } });
     },
   },
   'h.isolate': {
-    label: '이 노드만 펼치기', scope: 'hierarchy', keys: ['Shift+KeyE'],
+    label: t('이 노드만 펼치기'), scope: 'hierarchy', keys: ['Shift+KeyE'],
     run: (c) => {
       const s = getState();
       if (!c.nodeId) return;
@@ -257,9 +258,9 @@ export const ACTIONS: Record<string, ActionDef> = {
       setState({ expanded });
     },
   },
-  'h.collapseAll': { label: '모두 접기', scope: 'hierarchy', keys: ['Ctrl+Shift+KeyE'], run: () => collapseAllHierarchy() },
+  'h.collapseAll': { label: t('모두 접기'), scope: 'hierarchy', keys: ['Ctrl+Shift+KeyE'], run: () => collapseAllHierarchy() },
   'h.toggleActive': {
-    label: '활성/비활성', scope: 'hierarchy', keys: ['KeyA'],
+    label: t('활성/비활성'), scope: 'hierarchy', keys: ['KeyA'],
     run: (c) => {
       if (!c.nodeId) return;
       const ids = sel().includes(c.nodeId) ? sel() : [c.nodeId];
@@ -267,23 +268,23 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   'h.focus': {
-    label: '뷰포트에서 포커스', scope: 'hierarchy', keys: ['KeyF'],
+    label: t('뷰포트에서 포커스'), scope: 'hierarchy', keys: ['KeyF'],
     run: (c) => c.nodeId && getState().bridge?.focus([c.nodeId]),
   },
   'h.delete': {
-    label: '삭제', scope: 'hierarchy', keys: ['Shift+KeyX'],
+    label: t('삭제'), scope: 'hierarchy', keys: ['Shift+KeyX'],
     run: (c) => {
       if (!c.nodeId || !editable()) return;
       const ids = sel().includes(c.nodeId) ? sel() : [c.nodeId];
       deleteNodes(ids);
-      toast(`${ids.length}개 삭제됨 · Ctrl+Z로 되돌리기`);
+      toast(t('{n}개 삭제됨 · Ctrl+Z로 되돌리기', { n: ids.length }));
     },
   },
 
   // ---- inspector (hover)
-  'i.fold': { label: '섹션 접기/펼치기', scope: 'inspector', keys: ['KeyE'], run: (c) => c.sectionId && toggleSection(c.sectionId) },
+  'i.fold': { label: t('섹션 접기/펼치기'), scope: 'inspector', keys: ['KeyE'], run: (c) => c.sectionId && toggleSection(c.sectionId) },
   'i.isolate': {
-    label: '이 섹션만 펼치기', scope: 'inspector', keys: ['Shift+KeyE'],
+    label: t('이 섹션만 펼치기'), scope: 'inspector', keys: ['Shift+KeyE'],
     run: (c) => {
       if (!c.sectionId) return;
       const collapsed = { ...getState().collapsedSections };
@@ -293,7 +294,7 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   'i.toggle': {
-    label: '컴포넌트 활성 토글', scope: 'inspector', keys: ['KeyA'],
+    label: t('컴포넌트 활성 토글'), scope: 'inspector', keys: ['KeyA'],
     run: (c) => {
       if (c.nodeId === undefined || c.compIndex === undefined) return;
       const s = getState();
@@ -306,16 +307,16 @@ export const ACTIONS: Record<string, ActionDef> = {
     },
   },
   'i.remove': {
-    label: '컴포넌트 제거', scope: 'inspector', keys: ['Shift+KeyX'],
+    label: t('컴포넌트 제거'), scope: 'inspector', keys: ['Shift+KeyX'],
     run: (c) => {
       if (!c.nodeId || c.compIndex === undefined || !editable()) return false;
       removeComponent(c.nodeId, c.compIndex);
-      toast('컴포넌트 제거됨 · Ctrl+Z로 되돌리기');
+      toast(t('컴포넌트 제거됨 · Ctrl+Z로 되돌리기'));
     },
   },
-  'i.copy': { label: '컴포넌트 복사', scope: 'inspector', keys: ['Ctrl+KeyC'], run: (c) => c.nodeId && c.compIndex !== undefined && copyComponent(c.nodeId, c.compIndex) },
+  'i.copy': { label: t('컴포넌트 복사'), scope: 'inspector', keys: ['Ctrl+KeyC'], run: (c) => c.nodeId && c.compIndex !== undefined && copyComponent(c.nodeId, c.compIndex) },
   'i.paste': {
-    label: '컴포넌트 붙여넣기', scope: 'inspector', keys: ['Ctrl+KeyV'],
+    label: t('컴포넌트 붙여넣기'), scope: 'inspector', keys: ['Ctrl+KeyV'],
     run: (c) => {
       if (!editable()) return;
       const ids = sel().length ? sel() : c.nodeId ? [c.nodeId] : [];

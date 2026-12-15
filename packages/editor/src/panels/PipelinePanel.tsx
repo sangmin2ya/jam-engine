@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon';
 import { PropList, Select, useMenu } from '../ui/fields';
 import { setPassParam, setPipeline } from '../actions';
 import { api } from '../api';
+import { t } from '../i18n';
 
 const BUILTIN_PALETTES: Record<string, string[]> = {
   'pico-8': ['#000000', '#1d2b53', '#7e2553', '#008751', '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8', '#ff004d', '#ffa300', '#ffec27', '#00e436', '#29adff', '#83769c', '#ff77a8', '#ffccaa'],
@@ -42,33 +43,33 @@ export function PipelinePanel() {
   });
 
   const savePreset = async () => {
-    const name = prompt('프리셋 이름 (사용자 전역 라이브러리에 저장, 모든 프로젝트에서 사용 가능)');
+    const name = prompt(t('프리셋 이름 (사용자 전역 라이브러리에 저장, 모든 프로젝트에서 사용 가능)'));
     if (!name) return;
     await api.savePreset(name, getState().pipeline);
     loadPresets();
-    toast(`프리셋 저장: ${name}`);
+    toast(t('프리셋 저장: {name}', { name }));
   };
 
   return (
     <div className="panel pipeline-panel">
       <div className="panel-toolbar">
         <button className="btn small" onClick={(e) => menu.open(e, (schemas?.passes ?? []).map((p) => ({ label: p.label, icon: 'plus', onClick: () => addPass(p.name) })))}>
-          <Icon name="plus" size={12} /> 패스 추가
+          <Icon name="plus" size={12} /> {t('패스 추가')}
         </button>
         <div className="tb-spacer" />
         <Select
           value=""
-          options={[{ value: '', label: '프리셋 불러오기…' }, ...presets.map((p) => ({ value: p.name, label: p.name }))]}
+          options={[{ value: '', label: t('프리셋 불러오기…') }, ...presets.map((p) => ({ value: p.name, label: p.name }))]}
           onChange={(name) => {
             const p = presets.find((x) => x.name === name);
             if (p) setPipeline(structuredClone(p.data));
           }}
         />
-        <button className="icon-btn" title="현재 스택을 프리셋으로 저장" onClick={savePreset}><Icon name="save" /></button>
-        <button className="icon-btn" title="프리셋 삭제" onClick={(e) => menu.open(e, presets.map((p) => ({ label: p.name, icon: 'trash-2', danger: true, onClick: async () => { if (confirm(`프리셋 '${p.name}' 삭제?`)) { await api.deletePreset(p.name); loadPresets(); } } })))}><Icon name="trash-2" /></button>
+        <button className="icon-btn" title={t('현재 스택을 프리셋으로 저장')} onClick={savePreset}><Icon name="save" /></button>
+        <button className="icon-btn" title={t('프리셋 삭제')} onClick={(e) => menu.open(e, presets.map((p) => ({ label: p.name, icon: 'trash-2', danger: true, onClick: async () => { if (confirm(t("프리셋 '{name}' 삭제?", { name: p.name }))) { await api.deletePreset(p.name); loadPresets(); } } })))}><Icon name="trash-2" /></button>
       </div>
       <div className="pipeline-list">
-        {pipeline.passes.length === 0 && <div className="empty-hint">패스가 없습니다. '패스 추가'로 픽셀화·외곽선·팔레트 등을 쌓아보세요.</div>}
+        {pipeline.passes.length === 0 && <div className="empty-hint">{t("패스가 없습니다. '패스 추가'로 픽셀화·외곽선·팔레트 등을 쌓아보세요.")}</div>}
         {pipeline.passes.map((pass, i) => {
           const def = schemas?.passes.find((p) => p.name === pass.type);
           return (
@@ -87,15 +88,15 @@ export function PipelinePanel() {
             >
               <div className="pass-header" draggable onDragStart={() => setDragIdx(i)} onDragEnd={() => setDragIdx(null)}>
                 <Icon name="grip-vertical" size={13} className="grip" />
-                <button className="icon-btn" title="켜기/끄기" onClick={() => update((p) => (p.passes[i].enabled = p.passes[i].enabled === false))}>
+                <button className="icon-btn" title={t('켜기/끄기')} onClick={() => update((p) => (p.passes[i].enabled = p.passes[i].enabled === false))}>
                   <Icon name={pass.enabled === false ? 'eye-off' : 'eye'} />
                 </button>
                 <span className="pass-title" title={def?.description}>{def?.label ?? pass.type}</span>
-                {!def && <span className="missing">없는 패스</span>}
+                {!def && <span className="missing">{t('없는 패스')}</span>}
                 <div className="tb-spacer" />
-                <button className="icon-btn" title="초기화" onClick={() => update((p) => (p.passes[i].params = {}))}><Icon name="rotate-ccw" /></button>
-                <button className="icon-btn" title="복제" onClick={() => update((p) => p.passes.splice(i + 1, 0, structuredClone(p.passes[i])))}><Icon name="copy" /></button>
-                <button className="icon-btn" title="제거" onClick={() => update((p) => p.passes.splice(i, 1))}><Icon name="x" /></button>
+                <button className="icon-btn" title={t('초기화')} onClick={() => update((p) => (p.passes[i].params = {}))}><Icon name="rotate-ccw" /></button>
+                <button className="icon-btn" title={t('복제')} onClick={() => update((p) => p.passes.splice(i + 1, 0, structuredClone(p.passes[i])))}><Icon name="copy" /></button>
+                <button className="icon-btn" title={t('제거')} onClick={() => update((p) => p.passes.splice(i, 1))}><Icon name="x" /></button>
               </div>
               {def && (
                 <div className="pass-body">
@@ -126,9 +127,9 @@ function PaletteEditor({ index, params }: { index: number; params: Record<string
 
   const importHex = async (file: File) => {
     const list = parseHex(await file.text());
-    if (!list.length) return toast('색을 찾지 못했습니다 (.hex / .gpl / 텍스트)');
+    if (!list.length) return toast(t('색을 찾지 못했습니다 (.hex / .gpl / 텍스트)'));
     setCustom(list);
-    toast(`${list.length}색 가져옴`);
+    toast(t('{n}색 가져옴', { n: list.length }));
   };
 
   const extract = async (file: File) => {
@@ -153,20 +154,20 @@ function PaletteEditor({ index, params }: { index: number; params: Record<string
     <div className="palette-editor">
       <div className="swatches">
         {colors.map((c, i) => (
-          <label key={i} className="swatch big" style={{ background: c }} title={c + (name === 'custom' ? ' (클릭: 변경, 우클릭: 삭제)' : ' (클릭하면 custom으로 복사 후 편집)')}
+          <label key={i} className="swatch big" style={{ background: c }} title={c + (name === 'custom' ? t(' (클릭: 변경, 우클릭: 삭제)') : t(' (클릭하면 custom으로 복사 후 편집)'))}
             onContextMenu={(e) => { e.preventDefault(); const l = colors.slice(); l.splice(i, 1); setCustom(l); }}>
             <input type="color" value={c} onChange={(e) => { const l = colors.slice(); l[i] = e.target.value; setCustom(l); }} />
           </label>
         ))}
         {colors.length < 64 && (
-          <button className="swatch big add" title="색 추가" onClick={() => setCustom([...colors, '#808080'])}><Icon name="plus" size={12} /></button>
+          <button className="swatch big add" title={t('색 추가')} onClick={() => setCustom([...colors, '#808080'])}><Icon name="plus" size={12} /></button>
         )}
       </div>
       <div className="btn-row">
-        <button className="btn small" onClick={() => fileRef.current?.click()}><Icon name="upload" size={12} /> .hex 가져오기</button>
-        <button className="btn small" onClick={() => imgRef.current?.click()}><Icon name="image" size={12} /> 이미지에서 추출</button>
-        <input className="tiny-num" type="number" min={2} max={64} value={extractN} onChange={(e) => setExtractN(Number(e.target.value) || 16)} title="추출할 색 수" />
-        <button className="btn small" onClick={() => { navigator.clipboard.writeText(colors.map((c) => c.slice(1)).join('\n')); toast('.hex 형식으로 복사됨'); }}><Icon name="copy" size={12} /> 복사</button>
+        <button className="btn small" onClick={() => fileRef.current?.click()}><Icon name="upload" size={12} /> {t('.hex 가져오기')}</button>
+        <button className="btn small" onClick={() => imgRef.current?.click()}><Icon name="image" size={12} /> {t('이미지에서 추출')}</button>
+        <input className="tiny-num" type="number" min={2} max={64} value={extractN} onChange={(e) => setExtractN(Number(e.target.value) || 16)} title={t('추출할 색 수')} />
+        <button className="btn small" onClick={() => { navigator.clipboard.writeText(colors.map((c) => c.slice(1)).join('\n')); toast(t('.hex 형식으로 복사됨')); }}><Icon name="copy" size={12} /> {t('복사')}</button>
       </div>
       <input ref={fileRef} type="file" accept=".hex,.gpl,.txt" hidden onChange={(e) => e.target.files?.[0] && importHex(e.target.files[0])} />
       <input ref={imgRef} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && extract(e.target.files[0])} />

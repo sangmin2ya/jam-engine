@@ -7,6 +7,9 @@ const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  — ' + extra : ''}`); };
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+// checks below look for Korean UI text: pin the editor language
+await p.addInitScript(() => localStorage.getItem('jam.lang') || localStorage.setItem('jam.lang', '"ko"'));
+
 await p.goto(`${base}/__editor/`);
 await p.evaluate(() => localStorage.removeItem('jam-editor:layout:v2'));
 await p.reload();

@@ -13,6 +13,9 @@ const check = (name, ok, extra = '') => {
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+// checks below look for Korean UI text: pin the editor language
+await page.addInitScript(() => localStorage.getItem('jam.lang') || localStorage.setItem('jam.lang', '"ko"'));
+
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
@@ -147,6 +150,24 @@ try {
   await page.locator('.play-btn').first().click();
   await page.waitForFunction((n) => document.querySelectorAll('.statusbar span')[2]?.textContent === 'viewport: edit' && [...document.querySelectorAll('.log-text')].filter((e) => e.textContent === 'viewport connected (edit)').length > n, before, { timeout: 20000 });
   check('stop returns to edit viewport', (await page.locator('.live-banner').count()) === 0);
+
+  // English UI: switch language, every visible menu/panel string comes from locales/en.json
+  await page.evaluate(() => localStorage.setItem('jam.lang', '"en"'));
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('.scene-tree .tree-row'), null, { timeout: 30000 });
+  const menus = await page.locator('.menu-btn').allTextContents();
+  check('English UI: menu bar is translated', menus.join(',').startsWith('Scene,Edit,Window'), menus.join(','));
+  const hangul = await page.evaluate(() => {
+    const out = [];
+    const walk = document.createTreeWalker(document.querySelector('.app'), NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const v = walk.currentNode.nodeValue.trim();
+      if (/[\uac00-\ud7a3]/.test(v) && !walk.currentNode.parentElement.closest('.tree-row, .fs-row, .log-text')) out.push(v);
+    }
+    return out;
+  });
+  check('English UI: no Korean text in the chrome', hangul.length === 0, hangul.slice(0, 5).join(' | '));
+  await page.evaluate(() => localStorage.setItem('jam.lang', '"ko"'));
 } catch (e) {
   check('unexpected exception', false, e.message);
   await page.screenshot({ path: `${out}/e2e-fail.png` });

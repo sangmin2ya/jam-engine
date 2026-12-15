@@ -12,6 +12,7 @@ import { PipelinePanel } from './panels/PipelinePanel';
 import { OutputPanel, StatsPanel, TunablesPanel } from './panels/BottomPanels';
 import { ACTIONS, prettyCombo, rebind, resetKeymap, comboFromEvent } from './shortcuts';
 import { newScene, play, redo, reloadViewport, saveAll, screenshot, stepFrame, togglePause, undo } from './actions';
+import { LOCALES, lang, setLang, t } from './i18n';
 
 const LAYOUT_KEY = 'jam-editor:layout:v2';
 
@@ -99,24 +100,24 @@ function TopBar() {
   const menu = useMenu();
   const menus: Record<string, () => Parameters<typeof menu.open>[1]> = {
     scene: () => [
-      { label: '새 씬…', icon: 'file-plus', onClick: () => newScene() },
-      { label: '모두 저장', icon: 'save', shortcut: 'Ctrl+S', onClick: () => saveAll() },
+      { label: t('새 씬…'), icon: 'file-plus', onClick: () => newScene() },
+      { label: t('모두 저장'), icon: 'save', shortcut: 'Ctrl+S', onClick: () => saveAll() },
       'sep',
-      { label: '스크린샷 저장 (screenshots/)', icon: 'camera', shortcut: 'F12', onClick: () => screenshot(true) },
-      { label: '스크린샷 다운로드', icon: 'download', onClick: () => screenshot(false) },
+      { label: t('스크린샷 저장 (screenshots/)'), icon: 'camera', shortcut: 'F12', onClick: () => screenshot(true) },
+      { label: t('스크린샷 다운로드'), icon: 'download', onClick: () => screenshot(false) },
       'sep',
-      { label: '뷰포트 다시 불러오기', icon: 'refresh-cw', onClick: () => reloadViewport() },
+      { label: t('뷰포트 다시 불러오기'), icon: 'refresh-cw', onClick: () => reloadViewport() },
     ],
     edit: () => [
-      { label: '실행 취소', icon: 'undo-2', shortcut: 'Ctrl+Z', onClick: () => undo(), disabled: !getState().past.length },
-      { label: '다시 실행', icon: 'redo-2', shortcut: 'Ctrl+Y', onClick: () => redo(), disabled: !getState().future.length },
+      { label: t('실행 취소'), icon: 'undo-2', shortcut: 'Ctrl+Z', onClick: () => undo(), disabled: !getState().past.length },
+      { label: t('다시 실행'), icon: 'redo-2', shortcut: 'Ctrl+Y', onClick: () => redo(), disabled: !getState().future.length },
       'sep',
-      { label: '에디터 설정 · 단축키', icon: 'settings', onClick: () => setState({ showSettings: true }) },
+      { label: t('에디터 설정 · 단축키'), icon: 'settings', onClick: () => setState({ showSettings: true }) },
     ],
     window: () => [
       ...Object.keys(components).map((id) => ({ label: PANEL_TITLES[id], icon: 'panel-top', onClick: () => focusPanel(id) })),
       'sep' as const,
-      { label: '레이아웃 초기화', icon: 'layout-dashboard', onClick: () => dock && defaultLayout(dock) },
+      { label: t('레이아웃 초기화'), icon: 'layout-dashboard', onClick: () => dock && defaultLayout(dock) },
     ],
   };
   const hoverSwitch = (key: string) => (e: React.MouseEvent) => { if (menu.openKey && menu.openKey !== key) menu.open(e, menus[key](), key); };
@@ -136,42 +137,42 @@ function TopBar() {
         <span className="logo"><Icon name="box" size={16} /> jam</span>
         {(['scene', 'edit', 'window'] as const).map((k) => (
           <button key={k} className={'menu-btn' + (menu.openKey === k ? ' open' : '')} onClick={(e) => menu.toggle(e, menus[k](), k)} onMouseEnter={hoverSwitch(k)}>
-            {{ scene: '씬', edit: '편집', window: '창' }[k]}
+            {{ scene: t('씬'), edit: t('편집'), window: t('창') }[k]}
           </button>
         ))}
-        <button className="menu-btn" onClick={() => setState({ showSettings: true })}>도움말</button>
+        <button className="menu-btn" onClick={() => setState({ showSettings: true })}>{t('도움말')}</button>
       </div>
 
       <div className="topbar-center">
         <div className="workspace-tabs">
-          <button className={!live && workspace === 'scene' ? 'active' : ''} disabled={live} title="씬 편집 뷰" onClick={() => setWorkspace('scene')}><Icon name="box" size={14} /> 3D</button>
-          <button className={live || workspace === 'game' ? 'active' : ''} disabled={live} title="게임 카메라 + 렌더 파이프라인 결과" onClick={() => setWorkspace('game')}><Icon name="gamepad-2" size={14} /> Game</button>
-          <button onClick={() => setWorkspace('pipeline')} title="렌더 파이프라인 패널 열기"><Icon name="sparkles" size={14} /> Pipeline</button>
+          <button className={!live && workspace === 'scene' ? 'active' : ''} disabled={live} title={t('씬 편집 뷰')} onClick={() => setWorkspace('scene')}><Icon name="box" size={14} /> 3D</button>
+          <button className={live || workspace === 'game' ? 'active' : ''} disabled={live} title={t('게임 카메라 + 렌더 파이프라인 결과')} onClick={() => setWorkspace('game')}><Icon name="gamepad-2" size={14} /> Game</button>
+          <button onClick={() => setWorkspace('pipeline')} title={t('렌더 파이프라인 패널 열기')}><Icon name="sparkles" size={14} /> Pipeline</button>
         </div>
       </div>
 
       <div className="topbar-right">
         <div className="play-controls">
           {s.projectKind === 'engine' && (
-            <button className={'play-btn' + (s.playing ? ' active' : '')} title="플레이 / 정지 (Ctrl+P)" onClick={() => play()}>
+            <button className={'play-btn' + (s.playing ? ' active' : '')} title={t('플레이 / 정지 (Ctrl+P)')} onClick={() => play()}>
               <Icon name={s.playing ? 'square' : 'play'} size={15} fill="currentColor" />
             </button>
           )}
-          <button className={'play-btn' + (s.paused ? ' active' : '')} title="일시정지 (Ctrl+Shift+P)" disabled={!s.playing} onClick={() => togglePause()}>
+          <button className={'play-btn' + (s.paused ? ' active' : '')} title={t('일시정지 (Ctrl+Shift+P)')} disabled={!s.playing} onClick={() => togglePause()}>
             <Icon name="pause" size={15} fill="currentColor" />
           </button>
-          <button className="play-btn" title="프레임 스텝 (Ctrl+Alt+P)" disabled={!s.playing} onClick={() => stepFrame()}>
+          <button className="play-btn" title={t('프레임 스텝 (Ctrl+Alt+P)')} disabled={!s.playing} onClick={() => stepFrame()}>
             <Icon name="step-forward" size={15} />
           </button>
-          <div className="timescale" title="타임스케일">
-            <NumberField value={s.timeScale} min={0} max={4} step={0.05} onChange={(v) => { setState({ timeScale: v }); getState().bridge?.setTimeScale(v); }} label="속도" noBar />
+          <div className="timescale" title={t('타임스케일')}>
+            <NumberField value={s.timeScale} min={0} max={4} step={0.05} onChange={(v) => { setState({ timeScale: v }); getState().bridge?.setTimeScale(v); }} label={t('속도')} noBar />
           </div>
         </div>
         <span className={'doc-title' + (dirty ? ' dirty' : '')} title={s.docPath ?? ''}>
-          {s.projectKind === 'compat' ? <><Icon name="plug" size={12} /> 호환 모드</> : s.docKind === 'prefab' ? <><Icon name="package" size={12} /> {s.docPath?.split('/').pop()}</> : s.docPath?.split('/').pop() ?? '씬 없음'}
+          {s.projectKind === 'compat' ? <><Icon name="plug" size={12} /> {t('호환 모드')}</> : s.docKind === 'prefab' ? <><Icon name="package" size={12} /> {s.docPath?.split('/').pop()}</> : s.docPath?.split('/').pop() ?? t('씬 없음')}
           {dirty && ' ●'}
         </span>
-        <button className="icon-btn" title="설정" onClick={() => setState({ showSettings: true })}><Icon name="settings" /></button>
+        <button className="icon-btn" title={t('설정')} onClick={() => setState({ showSettings: true })}><Icon name="settings" /></button>
       </div>
       {menu.el}
     </div>
@@ -180,7 +181,7 @@ function TopBar() {
 
 function dirtyList(s: ReturnType<typeof getState>) {
   const out: string[] = [];
-  if (isDocDirty(s)) out.push(s.docPath?.split('/').pop() ?? '씬');
+  if (isDocDirty(s)) out.push(s.docPath?.split('/').pop() ?? t('씬'));
   if (isPipelineDirty(s)) out.push('pipeline.json');
   if (s.tunablesDirty) out.push('tunables.json');
   if (s.overridesDirty) out.push('overrides.json');
@@ -193,10 +194,10 @@ function StatusBar() {
     <div className="statusbar">
       <span>{s.projectName}</span>
       <span className="sep">|</span>
-      <span>{s.bridgeMode ? `viewport: ${s.bridgeMode}` : '연결 중…'}</span>
-      {s.selection.length > 0 && <><span className="sep">|</span><span>{s.selection.length}개 선택</span></>}
+      <span>{s.bridgeMode ? `viewport: ${s.bridgeMode}` : t('연결 중…')}</span>
+      {s.selection.length > 0 && <><span className="sep">|</span><span>{t('{n}개 선택', { n: s.selection.length })}</span></>}
       <span className="grow" />
-      {s.dirty && <span className="dirty-note">저장 안 됨: {s.dirty}</span>}
+      {s.dirty && <span className="dirty-note">{t('저장 안 됨: {files}', { files: s.dirty })}</span>}
     </div>
   );
 }
@@ -227,18 +228,36 @@ function SettingsDialog() {
     window.addEventListener('keydown', h, true);
     return () => window.removeEventListener('keydown', h, true);
   }, [capturing]);
-  const scopes: [string, string][] = [['global', '전역'], ['hierarchy', '하이어라키 (마우스를 올린 행)'], ['inspector', '인스펙터 (마우스를 올린 섹션)']];
+  const scopes: [string, string][] = [['global', t('전역')], ['hierarchy', t('하이어라키 (마우스를 올린 행)')], ['inspector', t('인스펙터 (마우스를 올린 섹션)')]];
   return (
     <div className="modal-backdrop" onPointerDown={() => setState({ showSettings: false })}>
       <div className="modal" ref={ref} onPointerDown={(e) => e.stopPropagation()}>
         <div className="modal-title">
-          에디터 설정 · 단축키
+          {t('에디터 설정 · 단축키')}
           <button className="icon-btn" onClick={() => setState({ showSettings: false })}><Icon name="x" /></button>
         </div>
         <div className="modal-body">
-          <div className="search"><Icon name="search" size={12} /><input autoFocus placeholder="기능 또는 키 검색" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} /></div>
-          <div className="hint">단축키를 클릭하고 새 키를 누르면 바뀝니다. 하이어라키·인스펙터 단축키는 클릭 없이 마우스를 올려둔 대상에 바로 적용됩니다.</div>
-          <div className="hint">씬 뷰: 우클릭 드래그 시점 회전 · 우클릭+WASD/QE 비행 (Shift 가속, 휠로 속도) · Alt+좌클릭 궤도 · 휠클릭 팬 · 휠 줌 · 더블클릭 포커스</div>
+          <div className="lang-row">
+            <span>{t('언어') === 'Language' ? 'Language' : `${t('언어')} · Language`}</span>
+            <div className="seg">
+              {LOCALES.map(({ code, name }) => (
+                <button
+                  key={code}
+                  className={'seg-btn' + (lang === code ? ' active' : '')}
+                  onClick={() => {
+                    if (code === lang) return;
+                    if (isAnyDirty() && !confirm(t('저장하지 않은 변경이 있습니다. 버리고 계속할까요?'))) return;
+                    setLang(code);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="search"><Icon name="search" size={12} /><input autoFocus placeholder={t('기능 또는 키 검색')} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} /></div>
+          <div className="hint">{t('단축키를 클릭하고 새 키를 누르면 바뀝니다. 하이어라키·인스펙터 단축키는 클릭 없이 마우스를 올려둔 대상에 바로 적용됩니다.')}</div>
+          <div className="hint">{t('씬 뷰: 우클릭 드래그 시점 회전 · 우클릭+WASD/QE 비행 (Shift 가속, 휠로 속도) · Alt+좌클릭 궤도 · 휠클릭 팬 · 휠 줌 · 더블클릭 포커스')}</div>
           {scopes.map(([scope, title]) => (
             <div key={scope} className="keymap-group">
               <div className="keymap-title">{title}</div>
@@ -246,13 +265,13 @@ function SettingsDialog() {
                 <div key={id} className="keymap-row">
                   <span>{a.label}</span>
                   <button className={'kbd' + (capturing === id ? ' capturing' : '')} onClick={() => setCapturing(id)}>
-                    {capturing === id ? '키 입력…' : a.keys.map(prettyCombo).join(' / ')}
+                    {capturing === id ? t('키 입력…') : a.keys.map(prettyCombo).join(' / ')}
                   </button>
                 </div>
               ))}
             </div>
           ))}
-          <button className="btn" onClick={() => confirm('단축키를 기본값으로 되돌릴까요?') && resetKeymap()}>단축키 초기화</button>
+          <button className="btn" onClick={() => confirm(t('단축키를 기본값으로 되돌릴까요?')) && resetKeymap()}>{t('단축키 초기화')}</button>
         </div>
       </div>
     </div>

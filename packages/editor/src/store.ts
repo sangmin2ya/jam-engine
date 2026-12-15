@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { PipelineData, PropDef, SceneData } from '@jam/runtime';
 import type { BridgeAPI } from '@jam/runtime/bridge';
 import type { FileEntry } from './api';
+import { t } from './i18n';
 
 export type SchemaList = [string, PropDef][];
 export interface Schemas {
@@ -52,12 +53,12 @@ export interface GameRes {
 
 export const GAME_RESOLUTIONS: GameRes[] = [
   { label: 'Free', w: 0, h: 0 },
-  { label: '모바일 세로 9:16 (1080×1920)', w: 1080, h: 1920 },
-  { label: '모바일 세로 9:19.5 (1170×2532)', w: 1170, h: 2532 },
-  { label: '모바일 가로 16:9 (1920×1080)', w: 1920, h: 1080 },
-  { label: '태블릿 3:4 (1536×2048)', w: 1536, h: 2048 },
-  { label: '정사각 1:1 (1080×1080)', w: 1080, h: 1080 },
-  { label: '썸네일 16:9 (1280×720)', w: 1280, h: 720 },
+  { label: t('모바일 세로 9:16 (1080×1920)'), w: 1080, h: 1920 },
+  { label: t('모바일 세로 9:19.5 (1170×2532)'), w: 1170, h: 2532 },
+  { label: t('모바일 가로 16:9 (1920×1080)'), w: 1920, h: 1080 },
+  { label: t('태블릿 3:4 (1536×2048)'), w: 1536, h: 2048 },
+  { label: t('정사각 1:1 (1080×1080)'), w: 1080, h: 1080 },
+  { label: t('썸네일 16:9 (1280×720)'), w: 1280, h: 720 },
 ];
 
 export interface EditorState {

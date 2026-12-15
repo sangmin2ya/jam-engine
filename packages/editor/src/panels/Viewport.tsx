@@ -6,6 +6,7 @@ import { useEditor, getState, setState, savePref, GAME_RESOLUTIONS, type Tool } 
 import { Icon } from '../ui/Icon';
 import { NumberField, Select, useDismiss, useMenu } from '../ui/fields';
 import { screenshot } from '../actions';
+import { t } from '../i18n';
 
 function setTool(tool: Tool) {
   setState({ tool });
@@ -66,11 +67,11 @@ export function Viewport() {
             )}
             {gameView && s.overlays.safe && <div className="overlay-safe" />}
             {s.compare.active && s.compare.image && <CompareOverlay />}
-            {!s.bridge && <div className="viewport-loading"><Icon name="loader" className="spin" /> {live ? '게임 실행 중…' : '뷰포트 연결 중…'}</div>}
+            {!s.bridge && <div className="viewport-loading"><Icon name="loader" className="spin" /> {live ? t('게임 실행 중…') : t('뷰포트 연결 중…')}</div>}
           </div>
         )}
         {!gameView && s.bridge && <ViewGizmo />}
-        {s.detached && <div className="viewport-badge">에디터 카메라 (F8로 게임 카메라 복귀)</div>}
+        {s.detached && <div className="viewport-badge">{t('에디터 카메라 (F8로 게임 카메라 복귀)')}</div>}
         {!live && s.view.view === 'scene' && s.bridge && <FlySpeed />}
       </div>
     </div>
@@ -91,10 +92,10 @@ function ViewportToolbar({ live, gameView }: { live: boolean; gameView: boolean 
     return () => ro.disconnect();
   }, []);
   const tools: { t: Tool; icon: string; key: string; label: string }[] = [
-    { t: 'select', icon: 'mouse-pointer-2', key: 'Q', label: '선택' },
-    { t: 'move', icon: 'move', key: 'W', label: '이동' },
-    { t: 'rotate', icon: 'rotate-3d', key: 'E', label: '회전' },
-    { t: 'scale', icon: 'scaling', key: 'R', label: '스케일' },
+    { t: 'select', icon: 'mouse-pointer-2', key: 'Q', label: t('선택') },
+    { t: 'move', icon: 'move', key: 'W', label: t('이동') },
+    { t: 'rotate', icon: 'rotate-3d', key: 'E', label: t('회전') },
+    { t: 'scale', icon: 'scaling', key: 'R', label: t('스케일') },
   ];
   const sceneTools = (!live && s.view.view === 'scene') || s.detached;
   const toggleCompare = () => {
@@ -114,36 +115,36 @@ function ViewportToolbar({ live, gameView }: { live: boolean; gameView: boolean 
       {sceneTools && (
         <>
           <div className="seg tools">
-            {tools.map((t) => (
-              <button key={t.t} className={'tool-btn' + (s.tool === t.t ? ' active' : '')} title={`${t.label} (${t.key})`} onClick={() => setTool(t.t)}>
-                <Icon name={t.icon} size={15} />
+            {tools.map((tl) => (
+              <button key={tl.t} className={'tool-btn' + (s.tool === tl.t ? ' active' : '')} title={`${tl.label} (${tl.key})`} onClick={() => setTool(tl.t)}>
+                <Icon name={tl.icon} size={15} />
               </button>
             ))}
           </div>
-          <button className="tool-btn text" title="로컬/월드 (X)" onClick={() => { const space = s.space === 'local' ? 'world' : 'local'; setState({ space }); s.bridge?.setSpace(space); }}>
+          <button className="tool-btn text" title={t('로컬/월드 (X)')} onClick={() => { const space = s.space === 'local' ? 'world' : 'local'; setState({ space }); s.bridge?.setSpace(space); }}>
             <Icon name={s.space === 'local' ? 'box' : 'globe'} size={14} /> {s.space === 'local' ? 'Local' : 'Global'}
           </button>
-          <button className="tool-btn text" title="피벗/센터 (Z)" onClick={() => { const pivotMode = s.pivotMode === 'pivot' ? 'center' : 'pivot'; setState({ pivotMode }); s.bridge?.setPivotMode(pivotMode); }}>
+          <button className="tool-btn text" title={t('피벗/센터 (Z)')} onClick={() => { const pivotMode = s.pivotMode === 'pivot' ? 'center' : 'pivot'; setState({ pivotMode }); s.bridge?.setPivotMode(pivotMode); }}>
             <Icon name={s.pivotMode === 'pivot' ? 'locate-fixed' : 'crosshair'} size={14} /> {s.pivotMode === 'pivot' ? 'Pivot' : 'Center'}
           </button>
           <div className="seg">
-            <button className={'tool-btn' + (s.snap.enabled ? ' active' : '')} title="스냅 (Ctrl을 누르고 있으면 반전)" onClick={() => { const snap = { ...s.snap, enabled: !s.snap.enabled }; setState({ snap }); savePref('snap', snap); s.bridge?.setSnap(snap); }}>
+            <button className={'tool-btn' + (s.snap.enabled ? ' active' : '')} title={t('스냅 (Ctrl을 누르고 있으면 반전)')} onClick={() => { const snap = { ...s.snap, enabled: !s.snap.enabled }; setState({ snap }); savePref('snap', snap); s.bridge?.setSnap(snap); }}>
               <Icon name="magnet" size={15} />
             </button>
-            <button className="tool-btn caret" title="스냅 간격" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSnapOpen(snapOpen ? false : { x: r.left - 30, y: r.bottom + 4 }); }}><Icon name="chevron-down" size={11} /></button>
+            <button className="tool-btn caret" title={t('스냅 간격')} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSnapOpen(snapOpen ? false : { x: r.left - 30, y: r.bottom + 4 }); }}><Icon name="chevron-down" size={11} /></button>
           </div>
           {snapOpen && <SnapPopover at={snapOpen} onClose={() => setSnapOpen(false)} />}
           <span className="tb-sep" />
-          <button className={'tool-btn text' + (s.colliderEdit ? ' active green' : '')} title="콜라이더 편집: 핸들로 크기·중심 조정 (C)" onClick={() => { const colliderEdit = !s.colliderEdit; setState({ colliderEdit }); s.bridge?.setColliderEdit(colliderEdit); }}>
-            <Icon name="shield-ellipsis" size={14} /> {narrow ? '' : '콜라이더'}
+          <button className={'tool-btn text' + (s.colliderEdit ? ' active green' : '')} title={t('콜라이더 편집: 핸들로 크기·중심 조정 (C)')} onClick={() => { const colliderEdit = !s.colliderEdit; setState({ colliderEdit }); s.bridge?.setColliderEdit(colliderEdit); }}>
+            <Icon name="shield-ellipsis" size={14} /> {narrow ? '' : t('콜라이더')}
           </button>
         </>
       )}
       {!live && s.view.view === 'scene' && (
         <>
           <span className="tb-sep" />
-          <button className={'tool-btn text' + (s.is2D ? ' active' : '')} title="2D 뷰 (2)" onClick={() => { const is2D = !s.is2D; setState({ is2D }); s.bridge?.set2D(is2D); }}>2D</button>
-          <button className="tool-btn text" title="원근/직교 (5)" disabled={s.is2D} onClick={() => { const ortho = !s.ortho; setState({ ortho }); s.bridge?.setProjection(ortho); }}>
+          <button className={'tool-btn text' + (s.is2D ? ' active' : '')} title={t('2D 뷰 (2)')} onClick={() => { const is2D = !s.is2D; setState({ is2D }); s.bridge?.set2D(is2D); }}>2D</button>
+          <button className="tool-btn text" title={t('원근/직교 (5)')} disabled={s.is2D} onClick={() => { const ortho = !s.ortho; setState({ ortho }); s.bridge?.setProjection(ortho); }}>
             {s.ortho || s.is2D ? 'Ortho' : 'Persp'}
           </button>
         </>
@@ -151,16 +152,16 @@ function ViewportToolbar({ live, gameView }: { live: boolean; gameView: boolean 
       <div className="tb-spacer" />
       {(!gameView || s.detached) && (() => {
         const items = [
-          { k: 'grid', icon: 'grid-3x3', label: '그리드' },
-          { k: 'helpers', icon: 'map-pin', label: '아이콘·마커' },
-          { k: 'colliders', icon: 'shield', label: '콜라이더 표시 (Alt+C)' },
-          { k: 'pip', icon: 'picture-in-picture-2', label: '카메라 선택 시 미리보기' },
-          ...(!live ? [{ k: 'pipelineInScene', icon: 'sparkles', label: '씬 뷰에도 렌더 파이프라인 적용' }] : []),
+          { k: 'grid', icon: 'grid-3x3', label: t('그리드') },
+          { k: 'helpers', icon: 'map-pin', label: t('아이콘·마커') },
+          { k: 'colliders', icon: 'shield', label: t('콜라이더 표시 (Alt+C)') },
+          { k: 'pip', icon: 'picture-in-picture-2', label: t('카메라 선택 시 미리보기') },
+          ...(!live ? [{ k: 'pipelineInScene', icon: 'sparkles', label: t('씬 뷰에도 렌더 파이프라인 적용') }] : []),
         ] as const;
         const v = s.view as any;
         if (narrow)
           return (
-            <button className="tool-btn caret-btn" data-menu-anchor title="뷰 표시 옵션" onClick={(e) => menu.open(e, items.map((it) => ({ label: it.label, icon: it.icon, checked: !!v[it.k], onClick: () => setView({ [it.k]: !v[it.k] }) })))}>
+            <button className="tool-btn caret-btn" data-menu-anchor title={t('뷰 표시 옵션')} onClick={(e) => menu.open(e, items.map((it) => ({ label: it.label, icon: it.icon, checked: !!v[it.k], onClick: () => setView({ [it.k]: !v[it.k] }) })))}>
               <Icon name="eye" size={15} /><Icon name="chevron-down" size={11} />
             </button>
           );
@@ -173,19 +174,19 @@ function ViewportToolbar({ live, gameView }: { live: boolean; gameView: boolean 
         );
       })()}
       {gameView && !s.detached && (
-        <button className={'tool-btn text toggle' + (s.view.gameColliders ? ' active' : '')} title="Game 뷰에 콜라이더 표시 (Alt+C)" onClick={() => setView({ gameColliders: !s.view.gameColliders })}>
-          <Icon name="shield" size={14} /> {narrow ? '' : '콜라이더'}
+        <button className={'tool-btn text toggle' + (s.view.gameColliders ? ' active' : '')} title={t('Game 뷰에 콜라이더 표시 (Alt+C)')} onClick={() => setView({ gameColliders: !s.view.gameColliders })}>
+          <Icon name="shield" size={14} /> {narrow ? '' : t('콜라이더')}
         </button>
       )}
       {gameView && (
         <>
           <Select value={s.gameRes.label} options={GAME_RESOLUTIONS.map((r) => r.label)} onChange={(label) => { const gameRes = GAME_RESOLUTIONS.find((r) => r.label === label)!; setState({ gameRes }); savePref('gameRes', gameRes); }} />
-          <button className={'tool-btn toggle' + (s.overlays.thirds ? ' active' : '')} title="3분할 가이드" onClick={() => { const overlays = { ...s.overlays, thirds: !s.overlays.thirds }; setState({ overlays }); savePref('overlays', overlays); }}><Icon name="hash" size={15} /></button>
-          <button className={'tool-btn toggle' + (s.overlays.safe ? ' active' : '')} title="모바일 안전영역" onClick={() => { const overlays = { ...s.overlays, safe: !s.overlays.safe }; setState({ overlays }); savePref('overlays', overlays); }}><Icon name="smartphone" size={15} /></button>
+          <button className={'tool-btn toggle' + (s.overlays.thirds ? ' active' : '')} title={t('3분할 가이드')} onClick={() => { const overlays = { ...s.overlays, thirds: !s.overlays.thirds }; setState({ overlays }); savePref('overlays', overlays); }}><Icon name="hash" size={15} /></button>
+          <button className={'tool-btn toggle' + (s.overlays.safe ? ' active' : '')} title={t('모바일 안전영역')} onClick={() => { const overlays = { ...s.overlays, safe: !s.overlays.safe }; setState({ overlays }); savePref('overlays', overlays); }}><Icon name="smartphone" size={15} /></button>
         </>
       )}
-      <button className={'tool-btn toggle' + (s.compare.active ? ' active' : '')} title="파이프라인 전/후 비교" onClick={toggleCompare}><Icon name="split-square-horizontal" size={15} /></button>
-      <button className="tool-btn" title="스크린샷 (F12, Game 해상도로 screenshots/에 저장)" onClick={() => screenshot(true)}><Icon name="camera" size={15} /></button>
+      <button className={'tool-btn toggle' + (s.compare.active ? ' active' : '')} title={t('파이프라인 전/후 비교')} onClick={toggleCompare}><Icon name="split-square-horizontal" size={15} /></button>
+      <button className="tool-btn" title={t('스크린샷 (F12, Game 해상도로 screenshots/에 저장)')} onClick={() => screenshot(true)}><Icon name="camera" size={15} /></button>
       {menu.el}
     </div>
   );
@@ -197,10 +198,10 @@ function SnapPopover({ at, onClose }: { at: { x: number; y: number }; onClose: (
   useDismiss(onClose, [ref]);
   return createPortal(
     <div className="popover" ref={ref} style={{ left: at.x, top: at.y }}>
-      <div className="popover-title">스냅 간격</div>
+      <div className="popover-title">{t('스냅 간격')}</div>
       {(['translate', 'rotate', 'scale'] as const).map((k) => (
         <div className="prop-row" key={k}>
-          <div className="prop-label">{k === 'translate' ? '이동' : k === 'rotate' ? '회전 (°)' : '스케일'}</div>
+          <div className="prop-label">{k === 'translate' ? t('이동') : k === 'rotate' ? t('회전 (°)') : t('스케일')}</div>
           <div className="prop-value">
             <NumberField value={snap[k]} min={0.001} step={k === 'rotate' ? 1 : 0.05} onChange={(v) => { const n = { ...getState().snap, [k]: v }; setState({ snap: n }); savePref('snap', n); getState().bridge?.setSnap(n); }} />
           </div>
@@ -223,7 +224,7 @@ function CompareOverlay() {
     <div className="compare" ref={ref}>
       <img src={c.image!} style={{ clipPath: `inset(0 ${(1 - c.split) * 100}% 0 0)` }} alt="" />
       <div className="compare-handle" style={{ left: `${c.split * 100}%` }} onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); }} onPointerMove={(e) => e.buttons && drag(e)}>
-        <span>원본 | 파이프라인</span>
+        <span>{t('원본 | 파이프라인')}</span>
       </div>
     </div>
   );
@@ -243,7 +244,7 @@ function rotateByInverse(q: number[], v: [number, number, number]): [number, num
 
 function FlySpeed() {
   const speed = useFlySpeed();
-  return <div className="viewport-speed" title="우클릭+휠로 비행 속도 조절">speed {speed.toFixed(1)}</div>;
+  return <div className="viewport-speed" title={t('우클릭+휠로 비행 속도 조절')}>speed {speed.toFixed(1)}</div>;
 }
 
 const ViewGizmo = memo(function ViewGizmo() {

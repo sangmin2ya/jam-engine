@@ -36,7 +36,7 @@ createRoot(document.getElementById('root')!).render(<App />);
 boot();
 
 window.addEventListener('beforeunload', (e) => {
-  if (isAnyDirty()) {
+  if (isAnyDirty() && !(window as any).__jamSkipUnloadGuard) {
     e.preventDefault();
     e.returnValue = '';
   }

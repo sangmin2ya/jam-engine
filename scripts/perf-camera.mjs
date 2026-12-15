@@ -4,6 +4,9 @@ import { chromium } from 'playwright';
 const base = process.argv[2] ?? 'http://localhost:5199';
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1600, height: 900 } });
+// checks below look for Korean UI text: pin the editor language
+await p.addInitScript(() => localStorage.getItem('jam.lang') || localStorage.setItem('jam.lang', '"ko"'));
+
 await p.goto(`${base}/__editor/`);
 await p.waitForSelector('text=viewport connected (edit)');
 await p.waitForTimeout(1500);

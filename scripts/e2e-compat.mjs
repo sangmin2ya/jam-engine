@@ -13,6 +13,9 @@ const H = { 'x-jam-editor': '1' };
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+// checks below look for Korean UI text: pin the editor language
+await page.addInitScript(() => localStorage.getItem('jam.lang') || localStorage.setItem('jam.lang', '"ko"'));
+
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const row = (name) => page.locator('.tree-row', { has: page.locator('.row-name', { hasText: new RegExp(`^${name}$`) }) }).first();

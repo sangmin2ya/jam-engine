@@ -4,6 +4,7 @@ import { Icon, FILE_ICONS } from '../ui/Icon';
 import { useMenu } from '../ui/fields';
 import { newScene, openScene, refreshFiles } from '../actions';
 import { api, type FileEntry } from '../api';
+import { t } from '../i18n';
 
 interface TreeNode {
   name: string;
@@ -45,7 +46,7 @@ export function FileSystem() {
     else if (e.kind === 'palette') {
       const text = await api.read(e.path);
       navigator.clipboard.writeText(text);
-      toast('팔레트를 클립보드에 복사함 (Pipeline > Palette > custom 에 붙여넣기)');
+      toast(t('팔레트를 클립보드에 복사함 (Pipeline > Palette > custom 에 붙여넣기)'));
     }
   };
 
@@ -53,15 +54,15 @@ export function FileSystem() {
     ev.preventDefault();
     ev.stopPropagation();
     menu.open(ev, [
-      { label: '새 씬', icon: 'clapperboard', onClick: () => newScene() },
-      { label: '새로고침', icon: 'refresh-cw', onClick: () => refreshFiles() },
+      { label: t('새 씬'), icon: 'clapperboard', onClick: () => newScene() },
+      { label: t('새로고침'), icon: 'refresh-cw', onClick: () => refreshFiles() },
       ...(e && e.kind !== 'dir'
         ? [
             'sep' as const,
-            { label: '경로 복사', icon: 'copy', onClick: () => navigator.clipboard.writeText(e.url ?? e.path) },
+            { label: t('경로 복사'), icon: 'copy', onClick: () => navigator.clipboard.writeText(e.url ?? e.path) },
             {
-              label: '이름 변경', icon: 'pencil', onClick: async () => {
-                const name = prompt('새 이름', e.path.split('/').pop());
+              label: t('이름 변경'), icon: 'pencil', onClick: async () => {
+                const name = prompt(t('새 이름'), e.path.split('/').pop());
                 if (!name) return;
                 const to = e.path.split('/').slice(0, -1).concat(name).join('/');
                 await api.rename(e.path, to);
@@ -69,8 +70,8 @@ export function FileSystem() {
               },
             },
             {
-              label: '삭제', icon: 'trash-2', danger: true, onClick: async () => {
-                if (!confirm(`${e.path} 파일을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+              label: t('삭제'), icon: 'trash-2', danger: true, onClick: async () => {
+                if (!confirm(t('{path} 파일을 삭제할까요? 되돌릴 수 없습니다.', { path: e.path }))) return;
                 await api.remove(e.path);
                 refreshFiles();
               },
@@ -101,7 +102,7 @@ export function FileSystem() {
           onClick={() => isDir && setOpen({ ...open, [n.path]: !expanded })}
           onDoubleClick={() => !isDir && activate(e)}
           onContextMenu={(ev) => onContext(ev, e)}
-          title={e.url ? `${e.path}\n씬에서 참조: ${e.url}` : e.path}
+          title={e.url ? `${e.path}\n${t('씬에서 참조')}: ${e.url}` : e.path}
         >
           {isDir ? <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} /> : <span style={{ width: 12 }} />}
           <Icon name={isDir && expanded ? 'folder-open' : ic.icon} size={14} color={ic.color} />
@@ -118,10 +119,10 @@ export function FileSystem() {
       <div className="panel-toolbar">
         <div className="search">
           <Icon name="search" size={12} />
-          <input placeholder="파일 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder={t('파일 검색')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <button className="icon-btn" title="새 씬" onClick={() => newScene()}><Icon name="file-plus" /></button>
-        <button className="icon-btn" title="새로고침" onClick={() => refreshFiles()}><Icon name="refresh-cw" /></button>
+        <button className="icon-btn" title={t('새 씬')} onClick={() => newScene()}><Icon name="file-plus" /></button>
+        <button className="icon-btn" title={t('새로고침')} onClick={() => refreshFiles()}><Icon name="refresh-cw" /></button>
       </div>
       <div className="fs-rows">{tree.children.map((c) => render(c, 0))}</div>
       {menu.el}

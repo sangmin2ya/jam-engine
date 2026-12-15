@@ -4,6 +4,7 @@ import type { PropDef } from '@jam/runtime';
 import { useEditor, type SchemaList } from '../store';
 import { walk } from '../doc';
 import { Icon } from './Icon';
+import { t } from '../i18n';
 
 const fmt = (v: number) => (Number.isFinite(v) ? String(Math.round(v * 10000) / 10000) : '0');
 /** display form: 3 decimals max so vectors fit; the full value is in the tooltip / edit box */
@@ -100,7 +101,7 @@ export function NumberField({ value, onChange, step = 0.1, min, max, label, labe
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      title={`${fmt(value)} · 드래그로 조정 (Shift ×10, Alt ×0.1), 클릭·Tab으로 입력`}
+      title={`${fmt(value)} · ${t('드래그로 조정 (Shift ×10, Alt ×0.1), 클릭·Tab으로 입력')}`}
     >
       {hasRange && <div className="num-bar" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />}
       {label && <span className="num-label" style={{ color: labelColor }}>{label}</span>}
@@ -213,8 +214,8 @@ export function AssetField({ value, kind, onChange }: { value: string | null; ki
       }}
     >
       <select className="select" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">(없음)</option>
-        {value && !opts.includes(value) && <option value={value}>{value} (없음)</option>}
+        <option value="">{t('(없음)')}</option>
+        {value && !opts.includes(value) && <option value={value}>{value} {t('(없음)')}</option>}
         {opts.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
     </div>
@@ -227,7 +228,7 @@ export function NodeRefField({ value, onChange }: { value: string | null; onChan
   if (doc) walk(doc.nodes, (n, _p, depth) => {
     opts.push({ value: n.id, label: '  '.repeat(depth) + n.name });
   });
-  return <Select value={value ?? ''} options={[{ value: '', label: '(없음)' }, ...opts]} onChange={(v) => onChange(v || null)} />;
+  return <Select value={value ?? ''} options={[{ value: '', label: t('(없음)') }, ...opts]} onChange={(v) => onChange(v || null)} />;
 }
 
 export function Row({ label, children, tooltip, modified, onReset }: { label: string; children: ReactNode; tooltip?: string; modified?: boolean; onReset?: () => void }) {
@@ -238,7 +239,7 @@ export function Row({ label, children, tooltip, modified, onReset }: { label: st
       </div>
       <div className="prop-value">{children}</div>
       {onReset && (
-        <button className={'reset-btn' + (modified ? '' : ' hidden')} title="기본값으로 되돌리기" onClick={onReset} tabIndex={modified ? 0 : -1}>
+        <button className={'reset-btn' + (modified ? '' : ' hidden')} title={t('기본값으로 되돌리기')} onClick={onReset} tabIndex={modified ? 0 : -1}>
           <Icon name="rotate-ccw" size={12} />
         </button>
       )}
