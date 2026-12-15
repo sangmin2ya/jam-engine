@@ -119,5 +119,5 @@ attach({ scene, camera, renderer });
   <tr><td>에디터 UI</td><td><a href="https://react.dev/">React</a>, <a href="https://dockview.dev/">dockview</a>, <a href="https://zustand.docs.pmnd.rs/">zustand</a>, <a href="https://lucide.dev/">Lucide</a></td></tr>
   <tr><td>언어</td><td><a href="https://www.typescriptlang.org/">TypeScript</a></td></tr>
   <tr><td>테스트</td><td><a href="https://vitest.dev/">Vitest</a>, <a href="https://playwright.dev/">Playwright</a></td></tr>
-  <tr><td>AI 코워커</td><td><a href="https://www.anthropic.com/claude">Claude Fable</a>, <a href="https://www.anthropic.com/claude">Claude Opus</a></td></tr>
+  <tr><td>AI 코워커</td><td><a href="https://www.anthropic.com/claude">Claude</a> Fable 5.2, Opus 5.5</td></tr>
 </table>
