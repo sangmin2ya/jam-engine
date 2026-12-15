@@ -2,8 +2,15 @@
   "version": 1,
   "settings": {
     "background": "#2b3a55",
-    "fog": { "color": "#2b3a55", "near": 25, "far": 60 },
-    "ambient": { "color": "#b8c4ff", "intensity": 0.6 },
+    "fog": {
+      "color": "#2b3a55",
+      "near": 25,
+      "far": 60
+    },
+    "ambient": {
+      "color": "#b8c4ff",
+      "intensity": 0.6
+    },
     "shadows": true,
     "toneMapping": "none"
   },
@@ -15,7 +22,10 @@
       "tags": ["main"],
       "position": [0, 9, 9],
       "rotation": [-45, 0, 0],
-      "props": { "projection": "perspective", "fov": 45 }
+      "props": {
+        "projection": "perspective",
+        "fov": 45
+      }
     },
     {
       "id": "n_sun",
@@ -23,24 +33,44 @@
       "type": "light",
       "position": [4, 10, 4],
       "rotation": [-55, 35, 0],
-      "props": { "kind": "directional", "intensity": 2.4, "color": "#fff1d6", "shadowSize": 18 }
+      "props": {
+        "kind": "directional",
+        "intensity": 2.4,
+        "color": "#fff1d6",
+        "shadowSize": 18
+      }
     },
     {
       "id": "n_ground",
       "name": "Ground",
       "type": "primitive",
       "scale": [30, 1, 30],
-      "props": { "shape": "plane", "color": "#5f9e4f", "castShadow": false }
+      "props": {
+        "shape": "plane",
+        "color": "#5f9e4f",
+        "castShadow": false
+      }
     },
     {
       "id": "n_player",
       "name": "Player",
       "type": "model",
       "position": [0, 0, 0],
-      "props": { "src": "assets/models/beetle.glb" },
+      "props": {
+        "src": "assets/models/beetle.glb"
+      },
       "components": [
-        { "type": "PlayerController" },
-        { "type": "CapsuleCollider", "props": { "center": [0, 0.5, 0], "radius": 0.5, "height": 1 } }
+        {
+          "type": "PlayerController"
+        },
+        {
+          "type": "CapsuleCollider",
+          "props": {
+            "center": [0, 0.5, 0],
+            "radius": 0.5,
+            "height": 1
+          }
+        }
       ]
     },
     {
@@ -48,11 +78,55 @@
       "name": "Environment",
       "type": "empty",
       "children": [
-        { "id": "n_tree1", "name": "Tree", "type": "model", "position": [-6, 0, -5], "props": { "src": "assets/models/bigTree.glb" } },
-        { "id": "n_tree2", "name": "Tree", "type": "model", "position": [7, 0, -3], "rotation": [0, 60, 0], "props": { "src": "assets/models/bigTree.glb" } },
-        { "id": "n_bush1", "name": "Bush", "type": "model", "position": [-3, 0, 4], "props": { "src": "assets/models/bush.glb" } },
-        { "id": "n_bush2", "name": "Bush", "type": "model", "position": [5, 0, 5], "rotation": [0, 120, 0], "props": { "src": "assets/models/bush.glb" } },
-        { "id": "n_chest", "name": "Chest", "type": "model", "position": [0, 0, -7], "props": { "src": "assets/models/chest.glb" } }
+        {
+          "id": "n_tree1",
+          "name": "Tree",
+          "type": "model",
+          "position": [-5.6119, 0, -2.483],
+          "props": {
+            "src": "assets/models/bigTree.glb"
+          },
+          "rotation": [0, 0, 0],
+          "scale": [1, 1, 1]
+        },
+        {
+          "id": "n_tree2",
+          "name": "Tree",
+          "type": "model",
+          "position": [7, 0, -3],
+          "rotation": [0, 60, 0],
+          "props": {
+            "src": "assets/models/bigTree.glb"
+          }
+        },
+        {
+          "id": "n_bush1",
+          "name": "Bush",
+          "type": "model",
+          "position": [-3, 0, 4],
+          "props": {
+            "src": "assets/models/bush.glb"
+          }
+        },
+        {
+          "id": "n_bush2",
+          "name": "Bush",
+          "type": "model",
+          "position": [5, 0, 5],
+          "rotation": [0, 120, 0],
+          "props": {
+            "src": "assets/models/bush.glb"
+          }
+        },
+        {
+          "id": "n_chest",
+          "name": "Chest",
+          "type": "model",
+          "position": [0, 0, -7],
+          "props": {
+            "src": "assets/models/chest.glb"
+          }
+        }
       ]
     },
     {
@@ -60,10 +134,34 @@
       "name": "Coins",
       "type": "empty",
       "children": [
-        { "id": "n_c1", "name": "Coin", "type": "prefab", "src": "src/prefabs/coin.prefab.json", "position": [3, 0, 0] },
-        { "id": "n_c2", "name": "Coin", "type": "prefab", "src": "src/prefabs/coin.prefab.json", "position": [-3, 0, -2] },
-        { "id": "n_c3", "name": "Coin", "type": "prefab", "src": "src/prefabs/coin.prefab.json", "position": [1, 0, -4] },
-        { "id": "n_c4", "name": "Coin", "type": "prefab", "src": "src/prefabs/coin.prefab.json", "position": [-5, 0, 2] }
+        {
+          "id": "n_c1",
+          "name": "Coin",
+          "type": "prefab",
+          "src": "src/prefabs/coin.prefab.json",
+          "position": [3, 0, 0]
+        },
+        {
+          "id": "n_c2",
+          "name": "Coin",
+          "type": "prefab",
+          "src": "src/prefabs/coin.prefab.json",
+          "position": [-3, 0, -2]
+        },
+        {
+          "id": "n_c3",
+          "name": "Coin",
+          "type": "prefab",
+          "src": "src/prefabs/coin.prefab.json",
+          "position": [1, 0, -4]
+        },
+        {
+          "id": "n_c4",
+          "name": "Coin",
+          "type": "prefab",
+          "src": "src/prefabs/coin.prefab.json",
+          "position": [-5, 0, 2]
+        }
       ]
     },
     {
@@ -71,7 +169,10 @@
       "name": "EnemySpawn",
       "type": "marker",
       "position": [6, 0, 1],
-      "props": { "color": "#ff5c7a", "shape": "flag" }
+      "props": {
+        "color": "#ff5c7a",
+        "shape": "flag"
+      }
     }
   ]
 }
