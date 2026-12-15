@@ -1,0 +1,8 @@
+{
+  "name": "compat-example",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build" },
+  "dependencies": { "@jam/runtime": "*", "three": "^0.187.0" },
+  "devDependencies": { "@jam/vite-plugin": "*", "vite": "^8.0.0" }
+}
