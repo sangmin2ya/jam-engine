@@ -7,6 +7,23 @@ export interface FileEntry {
   url?: string;
 }
 
+export type GitFileStatus = 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked' | 'conflict';
+export interface GitFile {
+  path: string;
+  status: GitFileStatus;
+  staged: boolean;
+  from?: string;
+}
+export type GitStatus = { repo: false } | { repo: true; branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFile[] };
+export interface GitCommit {
+  hash: string;
+  short: string;
+  author: string;
+  time: number;
+  subject: string;
+  body: string;
+}
+
 const H = { 'x-jam-editor': '1' };
 
 async function check(r: Response) {
@@ -41,6 +58,13 @@ export const api = {
   presets: async () => (await check(await fetch('/__jam/api/presets'))).json() as Promise<{ name: string; data: any }[]>,
   savePreset: async (name: string, data: unknown) => {
     await check(await fetch('/__jam/api/presets?name=' + encodeURIComponent(name), { method: 'PUT', headers: H, body: JSON.stringify(data, null, 2) }));
+  },
+  gitStatus: async () => (await check(await fetch('/__jam/api/git/status'))).json() as Promise<GitStatus>,
+  gitLog: async (limit = 30) => (await check(await fetch('/__jam/api/git/log?limit=' + limit))).json() as Promise<GitCommit[]>,
+  gitCommit: async (message: string, files: string[]) =>
+    (await check(await fetch('/__jam/api/git/commit', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ message, files }) }))).json() as Promise<{ hash: string }>,
+  gitDiscard: async (files: string[]) => {
+    await check(await fetch('/__jam/api/git/discard', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ files }) }));
   },
   deletePreset: async (name: string) => {
     await check(await fetch('/__jam/api/presets?name=' + encodeURIComponent(name), { method: 'DELETE', headers: H }));

@@ -1,3 +1,4 @@
+import { startGitPolling } from './git';
 import { createRoot } from 'react-dom/client';
 import 'dockview-react/dist/styles/dockview.css';
 import './styles.css';
@@ -34,6 +35,7 @@ async function boot() {
 
 createRoot(document.getElementById('root')!).render(<App />);
 boot();
+startGitPolling();
 
 window.addEventListener('beforeunload', (e) => {
   if (isAnyDirty() && !(window as any).__jamSkipUnloadGuard) {

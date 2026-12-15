@@ -10,6 +10,8 @@ import { Viewport } from './panels/Viewport';
 import { FileSystem } from './panels/FileSystem';
 import { PipelinePanel } from './panels/PipelinePanel';
 import { OutputPanel, StatsPanel, TunablesPanel } from './panels/BottomPanels';
+import { GitPanel } from './panels/GitPanel';
+import { useGit } from './git';
 import { ACTIONS, prettyCombo, rebind, resetKeymap, comboFromEvent } from './shortcuts';
 import { newScene, play, redo, reloadViewport, saveAll, screenshot, stepFrame, togglePause, undo } from './actions';
 import { LOCALES, lang, setLang, t } from './i18n';
@@ -28,10 +30,11 @@ const components: Record<string, React.FunctionComponent<IDockviewPanelProps>> =
   output: () => <OutputPanel />,
   tunables: () => <TunablesPanel />,
   stats: () => <StatsPanel />,
+  git: () => <GitPanel />,
 };
 
 const theme = { name: 'godot', className: 'dockview-theme-godot' };
-const PANEL_TITLES: Record<string, string> = { scene: 'Scene', filesystem: 'FileSystem', viewport: 'Viewport', inspector: 'Inspector', pipeline: 'Pipeline', output: 'Output', tunables: 'Tunables', stats: 'Stats' };
+const PANEL_TITLES: Record<string, string> = { scene: 'Scene', filesystem: 'FileSystem', viewport: 'Viewport', inspector: 'Inspector', pipeline: 'Pipeline', output: 'Output', tunables: 'Tunables', stats: 'Stats', git: 'Git' };
 /** core docks can't be closed (Godot docks have no close button) */
 const CORE = new Set(['scene', 'viewport', 'inspector']);
 function DockTab(props: IDockviewPanelHeaderProps) {
@@ -49,6 +52,8 @@ function defaultLayout(api: DockviewApi) {
   api.addPanel({ id: 'pipeline', component: 'pipeline', title: 'Pipeline', position: { referencePanel: 'inspector', direction: 'within' }, inactive: true });
   api.addPanel({ id: 'tunables', component: 'tunables', title: 'Tunables', position: { referencePanel: 'output', direction: 'within' } });
   api.addPanel({ id: 'stats', component: 'stats', title: 'Stats', position: { referencePanel: 'output', direction: 'within' } });
+  api.addPanel({ id: 'git', component: 'git', title: 'Git', position: { referencePanel: 'filesystem', direction: 'within' }, inactive: true });
+  api.getPanel('filesystem')?.api.setActive();
   api.getPanel('output')?.api.setActive();
   api.getPanel('inspector')?.api.setActive();
   api.getPanel('viewport')?.api.setActive();
@@ -82,6 +87,8 @@ export function App() {
       }
     }
     if (!ok) defaultLayout(e.api);
+    // layouts saved before the Git panel existed: add it as a tab beside FileSystem
+    else if (!e.api.getPanel('git') && e.api.getPanel('filesystem')) e.api.addPanel({ id: 'git', component: 'git', title: 'Git', position: { referencePanel: 'filesystem', direction: 'within' }, inactive: true });
     e.api.onDidLayoutChange(() => localStorage.setItem(LAYOUT_KEY, JSON.stringify(e.api.toJSON())));
   };
 
@@ -194,6 +201,20 @@ function dirtyList(s: ReturnType<typeof getState>) {
   return out;
 }
 
+function GitStatusItem() {
+  const st = useGit((g) => g.status);
+  if (!st?.repo) return null;
+  const n = st.files.length;
+  return (
+    <button className="status-git" title={t('Git 패널 열기')} onClick={() => focusPanel('git')}>
+      <Icon name="git-branch" size={12} /> {st.branch ?? 'HEAD'}
+      {n > 0 && <span className="status-git-n">{t('{n}개 변경', { n })}</span>}
+      {st.ahead > 0 && <span>↑{st.ahead}</span>}
+      {st.behind > 0 && <span>↓{st.behind}</span>}
+    </button>
+  );
+}
+
 function StatusBar() {
   const s = useEditor(useShallow((st) => ({ bridgeMode: st.bridgeMode, projectName: st.projectName, selection: st.selection, dirty: dirtyList(st).join(', ') })));
   return (
@@ -203,6 +224,7 @@ function StatusBar() {
       <span>{s.bridgeMode ? `viewport: ${s.bridgeMode}` : t('연결 중…')}</span>
       {s.selection.length > 0 && <><span className="sep">|</span><span>{t('{n}개 선택', { n: s.selection.length })}</span></>}
       <span className="grow" />
+      <GitStatusItem />
       {s.dirty && <span className="dirty-note">{t('저장 안 됨: {files}', { files: s.dirty })}</span>}
     </div>
   );

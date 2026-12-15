@@ -2,6 +2,7 @@ import type { NodeData, PipelineData, PrefabData, SceneData } from '@jam/runtime
 import { FORMAT_VERSION, migratePrefab, migrateScene } from '@jam/runtime/migrate';
 import { api } from './api';
 import { rememberEditCamera } from './connection';
+import { refreshGit } from './git';
 import {
   NODE_TEMPLATES,
   cloneWithNewIds,
@@ -564,6 +565,7 @@ export async function saveAll() {
     setState({ savedDoc: JSON.stringify(s.doc), savedPipeline: JSON.stringify(s.pipeline), tunablesDirty: false, overridesDirty: false });
     toast(t('저장됨'));
     refreshFiles();
+    refreshGit();
   } catch (e: any) {
     log('error', t('저장 실패: ') + e.message);
     toast(t('저장 실패: ') + e.message);

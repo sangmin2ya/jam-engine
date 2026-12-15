@@ -3,6 +3,7 @@ import { useEditor, setState, getState, toast } from '../store';
 import { Icon, FILE_ICONS } from '../ui/Icon';
 import { useMenu } from '../ui/fields';
 import { newScene, openScene, refreshFiles } from '../actions';
+import { GIT_LETTER, useGitFileMap } from './GitPanel';
 import { api, type FileEntry } from '../api';
 import { t } from '../i18n';
 
@@ -39,6 +40,7 @@ export function FileSystem() {
   const [open, setOpen] = useState<Record<string, boolean>>({ src: true, 'src/scenes': true, 'src/prefabs': true, public: true, 'public/assets': true, 'public/assets/models': true });
   const [q, setQ] = useState('');
   const menu = useMenu();
+  const git = useGitFileMap();
   const tree = useMemo(() => buildTree(files), [files]);
 
   const activate = async (e: FileEntry) => {
@@ -106,7 +108,8 @@ export function FileSystem() {
         >
           {isDir ? <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} /> : <span style={{ width: 12 }} />}
           <Icon name={isDir && expanded ? 'folder-open' : ic.icon} size={14} color={ic.color} />
-          <span className="fs-name">{n.name}</span>
+          <span className="fs-name" style={git.files.has(n.path) ? { color: GIT_LETTER[git.files.get(n.path)!].color } : undefined}>{n.name}</span>
+          {isDir ? git.dirs.has(n.path) && <span className="fs-git-dot" title={t('변경된 파일 있음')} /> : git.files.has(n.path) && <span className="fs-git" style={{ color: GIT_LETTER[git.files.get(n.path)!].color }}>{GIT_LETTER[git.files.get(n.path)!].letter}</span>}
           {draggable && <Icon name="grip-vertical" size={11} className="fs-grip" />}
         </div>
         {isDir && expanded && n.children.map((c) => render(c, depth + 1))}
