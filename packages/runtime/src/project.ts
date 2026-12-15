@@ -1,3 +1,4 @@
+import { migratePrefab, migrateScene } from './migrate';
 import type { PipelineData, PrefabData, SceneData } from './types';
 import { loadTunables } from './tunables';
 
@@ -20,6 +21,9 @@ const project: ProjectData = { scenes: {}, prefabs: {} };
 const listeners = new Set<(p: ProjectData) => void>();
 
 export function setProjectData(data: Partial<ProjectData>) {
+  // upgrade older scene/prefab files on load (the data objects come straight from JSON imports)
+  for (const s of Object.values(data.scenes ?? {})) migrateScene(s);
+  for (const p of Object.values(data.prefabs ?? {})) migratePrefab(p);
   Object.assign(project, data);
   if (data.tunables) loadTunables(data.tunables);
   listeners.forEach((l) => l(project));

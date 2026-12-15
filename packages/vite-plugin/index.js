@@ -89,8 +89,17 @@ function safePath(root, rel) {
   const abs = path.resolve(root, rel);
   const relCheck = path.relative(root, abs);
   if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) throw new Error('path outside project');
-  const first = relCheck.split(path.sep)[0];
+  // Windows paths are case-insensitive and ignore trailing dots/spaces: NODE_MODULES, ".git." etc.
+  const first = relCheck.split(/[\\/]/)[0].toLowerCase().replace(/[. ]+$/, '');
   if (IGNORE_DIRS.has(first)) throw new Error('path not allowed');
+  // resolve symlinks/junctions of existing paths so they can't point outside the project
+  try {
+    const real = fs.realpathSync.native(fs.existsSync(abs) ? abs : path.dirname(abs));
+    const rr = path.relative(fs.realpathSync.native(root), real);
+    if (rr.startsWith('..') || path.isAbsolute(rr)) throw new Error('path outside project');
+  } catch (e) {
+    if (e.message === 'path outside project') throw e;
+  }
   return abs;
 }
 
@@ -205,7 +214,7 @@ export default function jam(options = {}) {
             }
             let rel = decodeURIComponent(p.slice('/__editor/'.length)) || 'index.html';
             let file = path.resolve(editorDist, rel);
-            if (!file.startsWith(editorDist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(editorDist, 'index.html');
+            if (!(file === editorDist || file.startsWith(editorDist + path.sep)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(editorDist, 'index.html');
             return send(res, 200, await fsp.readFile(file), MIME[path.extname(file)] ?? 'application/octet-stream');
           }
 

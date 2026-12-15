@@ -6,6 +6,8 @@ import { walk } from '../doc';
 import { Icon } from './Icon';
 
 const fmt = (v: number) => (Number.isFinite(v) ? String(Math.round(v * 10000) / 10000) : '0');
+/** display form: 3 decimals max so vectors fit; the full value is in the tooltip / edit box */
+const fmtShort = (v: number) => (Number.isFinite(v) ? String(Math.round(v * 1000) / 1000 + 0) : '0');
 
 /** evaluate "1+2*3", "-0.5", "45/2" safely (numbers and + - * / ( ) only) */
 function evalNum(s: string): number | null {
@@ -91,10 +93,18 @@ export function NumberField({ value, onChange, step = 0.1, min, max, label, labe
     );
   const pct = hasRange ? ((value - min!) / (max! - min!)) * 100 : 0;
   return (
-    <div className="num-field" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} title="드래그로 조정 (Shift ×10, Alt ×0.1), 클릭해서 입력">
+    <div
+      className="num-field"
+      tabIndex={0}
+      onFocus={() => { if (!drag.current) { setText(fmt(value)); setEditing(true); } }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      title={`${fmt(value)} · 드래그로 조정 (Shift ×10, Alt ×0.1), 클릭·Tab으로 입력`}
+    >
       {hasRange && <div className="num-bar" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />}
       {label && <span className="num-label" style={{ color: labelColor }}>{label}</span>}
-      <span className="num-value">{fmt(value)}</span>
+      <span className="num-value">{fmtShort(value)}</span>
     </div>
   );
 }
@@ -141,6 +151,7 @@ export function ColorField({ value, onChange }: { value: string; onChange: (v: s
 
 export function TextField({ value, onChange, placeholder, mono }: { value: string; onChange: (v: string) => void; placeholder?: string; mono?: boolean }) {
   const [text, setText] = useState(value ?? '');
+  const cancel = useRef(false);
   useEffect(() => setText(value ?? ''), [value]);
   return (
     <input
@@ -148,8 +159,15 @@ export function TextField({ value, onChange, placeholder, mono }: { value: strin
       value={text}
       placeholder={placeholder}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => text !== value && onChange(text)}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      onBlur={() => {
+        if (cancel.current) { cancel.current = false; setText(value ?? ''); return; }
+        if (text !== value) onChange(text);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape') { cancel.current = true; (e.target as HTMLInputElement).blur(); } // revert, like Unity
+        e.stopPropagation();
+      }}
     />
   );
 }

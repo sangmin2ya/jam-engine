@@ -30,6 +30,15 @@ import { localMeshBounds } from '../colliders';
 
 export const HELPER_LAYER_FLAG = 'jamHelper';
 
+/** free a helper's GPU resources (cached icon textures are kept: material.dispose() leaves maps alone) */
+export function disposeHelper(o: Object3D, opts: { keepGeometry?: boolean } = {}) {
+  o.traverse((c: any) => {
+    if (!opts.keepGeometry) c.geometry?.dispose();
+    const mats = Array.isArray(c.material) ? c.material : c.material ? [c.material] : [];
+    for (const m of mats) m.dispose();
+  });
+}
+
 function mark<T extends Object3D>(o: T): T {
   o.traverse((c) => (c.userData[HELPER_LAYER_FLAG] = true));
   return o;
@@ -164,7 +173,10 @@ export class SelectionBoxes {
   private boxes: { obj: Object3D; helper: Box3Helper; box: Box3 }[] = [];
 
   set(objects: Object3D[]) {
-    for (const b of this.boxes) this.group.remove(b.helper);
+    for (const b of this.boxes) {
+      this.group.remove(b.helper);
+      disposeHelper(b.helper);
+    }
     this.boxes = objects.map((obj) => {
       const box = new Box3();
       const helper = new Box3Helper(box, new Color('#ffb547'));
@@ -280,7 +292,7 @@ export class ColliderGizmos {
     for (const [c, l] of this.lines) {
       if (!seen.has(c)) {
         this.group.remove(l);
-        l.geometry.dispose();
+        disposeHelper(l);
         this.lines.delete(c);
       }
     }
@@ -289,9 +301,11 @@ export class ColliderGizmos {
   private updateLine(c: Collider, l: LineSegments) {
     (l.material as LineBasicMaterial).color.copy(c.isTrigger ? COL_TRIGGER : COL_SOLID);
     (l.material as LineBasicMaterial).opacity = c.enabled ? 0.9 : 0.3;
-    const key = JSON.stringify([c.shape, c.center, (c as any).size, (c as any).radius, (c as any).height, (c as any).axis]);
+    const cc = c as any;
+    const key = `${c.shape}|${c.center}|${cc.size}|${cc.radius}|${cc.height}|${cc.axis}`;
     if (l.userData.key !== key) {
       l.userData.key = key;
+      l.geometry.dispose();
       if (c.shape === 'box') {
         l.geometry = this.boxGeom.clone();
         const s = (c as BoxCollider).size;
@@ -324,7 +338,10 @@ export class ColliderHandles {
 
   setTarget(c: Collider | null) {
     this.target = c;
-    for (const h of this.handles) this.group.remove(h);
+    for (const h of this.handles) {
+      this.group.remove(h);
+      disposeHelper(h, { keepGeometry: true }); // the sphere geometry is shared by all handles
+    }
     this.handles = [];
     if (!c) return;
     const defs: { id: string; dir: [number, number, number] }[] = [];

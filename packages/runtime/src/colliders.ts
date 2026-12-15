@@ -7,6 +7,9 @@ import { prop } from './props';
  * collision callbacks and queries. Boxes are tested as their world-space AABB
  * (rotated boxes are approximated), spheres and capsules are exact.
  */
+let colliderUid = 0;
+type Pair = [Collider, Collider, boolean];
+
 export abstract class Collider extends Component {
   static icon = 'box-select';
   /** registered in edit mode too, so the editor can draw and edit them */
@@ -16,6 +19,8 @@ export abstract class Collider extends Component {
   declare layer: string;
   /** world-space bounds, updated each physics step */
   readonly bounds = new Box3();
+  /** small integer id for allocation-free pair keys */
+  readonly uid = ++colliderUid;
   abstract readonly shape: 'box' | 'sphere' | 'capsule';
   abstract updateWorld(): void;
 
@@ -287,8 +292,13 @@ function raycastCollider(ray: Ray, c: Collider): number | null {
 
 export class PhysicsWorld {
   readonly colliders = new Set<Collider>();
-  private pairs = new Map<string, [Collider, Collider, boolean]>();
-  private ignored = new Set<string>();
+  // double-buffered pair maps keyed by lo*2^21+hi of collider uids (no per-frame string/Map garbage)
+  private pairs = new Map<number, Pair>();
+  /** overlapping pairs found by the last step (stats) */
+  get pairCount() { return this.pairs.size; }
+  private spare = new Map<number, Pair>();
+  private ignored = new Map<string, Set<string>>();
+  private list: Collider[] = [];
 
   add(c: Collider) { this.colliders.add(c); }
   remove(c: Collider) {
@@ -303,24 +313,30 @@ export class PhysicsWorld {
 
   /** layers that never interact */
   ignore(layerA: string, layerB: string, ignore = true) {
-    const k = [layerA, layerB].sort().join('|');
-    ignore ? this.ignored.add(k) : this.ignored.delete(k);
+    for (const [x, y] of [[layerA, layerB], [layerB, layerA]]) {
+      let set = this.ignored.get(x);
+      if (!set) this.ignored.set(x, (set = new Set()));
+      ignore ? set.add(y) : set.delete(y);
+    }
   }
 
   canCollide(a: Collider, b: Collider) {
-    return !this.ignored.has([a.layer, b.layer].sort().join('|'));
+    return !this.ignored.get(a.layer)?.has(b.layer);
   }
 
+  /** enabled + visible colliders with fresh world bounds (reuses one array) */
   private active(): Collider[] {
-    const out: Collider[] = [];
+    const out = this.list;
+    out.length = 0;
     for (const c of this.colliders) if (c.enabled && isVisible(c.object)) { c.updateWorld(); out.push(c); }
     return out;
   }
 
   /** detect overlaps and dispatch callbacks (sweep-and-prune on X) */
   step() {
-    const list = this.active().sort((a, b) => a.bounds.min.x - b.bounds.min.x);
-    const now = new Map<string, [Collider, Collider, boolean]>();
+    const list = this.active().sort(byMinX);
+    const now = this.spare;
+    now.clear();
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       for (let j = i + 1; j < list.length; j++) {
@@ -328,19 +344,23 @@ export class PhysicsWorld {
         if (b.bounds.min.x > a.bounds.max.x) break;
         if (a.object === b.object || !this.canCollide(a, b)) continue;
         if (!overlaps(a, b)) continue;
-        const key = a.object.id < b.object.id || (a.object.id === b.object.id && a.type < b.type)
-          ? `${a.object.id}:${a.type}|${b.object.id}:${b.type}` : `${b.object.id}:${b.type}|${a.object.id}:${a.type}`;
-        now.set(key, [a, b, a.isTrigger || b.isTrigger]);
+        const key = a.uid < b.uid ? a.uid * 2097152 + b.uid : b.uid * 2097152 + a.uid;
+        const trig = a.isTrigger || b.isTrigger;
+        const prev = this.pairs.get(key);
+        if (prev) { prev[2] = trig; now.set(key, prev); }
+        else now.set(key, [a, b, trig]);
       }
     }
-    for (const [k, [a, b, trig]] of now) {
-      if (!this.pairs.has(k)) dispatch(a, b, trig ? 'onTriggerEnter' : 'onCollisionEnter');
-      else if (trig) dispatch(a, b, 'onTriggerStay');
-    }
-    for (const [k, [a, b, trig]] of this.pairs) {
-      if (!now.has(k)) dispatch(a, b, trig ? 'onTriggerExit' : 'onCollisionExit');
-    }
+    const old = this.pairs;
     this.pairs = now;
+    this.spare = old;
+    for (const [k, p] of now) {
+      if (!old.has(k)) dispatch(p[0], p[1], p[2] ? 'onTriggerEnter' : 'onCollisionEnter');
+      else if (p[2]) dispatch(p[0], p[1], 'onTriggerStay');
+    }
+    for (const [k, p] of old) {
+      if (!now.has(k)) dispatch(p[0], p[1], p[2] ? 'onTriggerExit' : 'onCollisionExit');
+    }
   }
 
   raycast(origin: Vector3, direction: Vector3, maxDistance = Infinity, opts: { layers?: string[]; triggers?: boolean } = {}): RaycastHit | null {
@@ -351,7 +371,7 @@ export class PhysicsWorld {
   raycastAll(origin: Vector3, direction: Vector3, maxDistance = Infinity, opts: { layers?: string[]; triggers?: boolean } = {}): RaycastHit[] {
     const ray = new Ray(origin.clone(), direction.clone().normalize());
     const hits: RaycastHit[] = [];
-    for (const c of this.active()) {
+    for (const c of this.active().slice()) {
       if (opts.layers && !opts.layers.includes(c.layer)) continue;
       if (c.isTrigger && opts.triggers === false) continue;
       const d = raycastCollider(ray, c);
@@ -395,8 +415,12 @@ export class PhysicsWorld {
   clear() {
     this.colliders.clear();
     this.pairs.clear();
+    this.spare.clear();
+    this.list.length = 0;
   }
 }
+
+const byMinX = (a: Collider, b: Collider) => a.bounds.min.x - b.bounds.min.x;
 
 function isVisible(o: { visible: boolean; parent: any }) {
   for (let p: any = o; p; p = p.parent) if (!p.visible) return false;

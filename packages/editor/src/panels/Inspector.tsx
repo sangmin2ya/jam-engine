@@ -10,6 +10,7 @@ import {
   commit,
   copyComponent,
   invokeComponentAction,
+  markLiveEdited,
   navSelection,
   openScene,
   pasteComponent,
@@ -389,6 +390,7 @@ function LiveInspector({ id }: { id: string }) {
   const set = (field: string, value: unknown, override?: Record<string, unknown>) => {
     editing.current = performance.now();
     bridge?.setLive(id, field, value);
+    if (!compat) markLiveEdited();
     setInfo((cur: any) => cur && patchInfo(cur, field, value));
     if (compat && override) recordOverride(id, override);
   };
@@ -479,7 +481,7 @@ function copyAsCode(info: any) {
   const v = (a: number[]) => a.map((x) => +x.toFixed(4)).join(', ');
   const d2r = (a: number[]) => a.map((x) => `${+x.toFixed(3)} * Math.PI / 180`).join(', ');
   const name = info.name ? `scene.getObjectByName('${info.name}')!` : `/* ${info.path} */ obj`;
-  let code = `// ${info.path}\nconst o = ${name};\no.position.set(${v(info.transform.position)});\no.rotation.set(${d2r(info.transform.rotation)});\no.scale.set(${v(info.transform.scale)});`;
+  let code = `// ${info.path}\nconst o = ${name};\no.position.set(${v(info.transform.position)});\no.rotation.set(${d2r(info.transform.rotation)}, 'YXZ');\no.scale.set(${v(info.transform.scale)});`;
   if (info.camera) code += Object.entries(info.camera).filter(([k]) => k !== 'projection').map(([k, val]) => `\n(o as any).${k} = ${+(val as number).toFixed(4)};`).join('') + '\n(o as any).updateProjectionMatrix();';
   navigator.clipboard.writeText(code);
   setState({ toast: '코드가 클립보드에 복사됨' });

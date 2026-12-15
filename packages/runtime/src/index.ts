@@ -9,3 +9,4 @@ export { setProjectData, getProjectData, findScene, onProjectData, type ProjectD
 export { RenderPipeline } from './pipeline/pipeline';
 export { definePass, registerPassModule, getPass, listPasses, PALETTES, parsePalette, type PassDefinition } from './pipeline/passes';
 export { resolveUrl, loadGltf, loadTexture, instantiateModel } from './assets';
+export { migrateScene, migratePrefab, FORMAT_VERSION } from './migrate';

@@ -1,5 +1,7 @@
 import type { NodeData, PipelineData, PrefabData, SceneData } from '@jam/runtime';
+import { FORMAT_VERSION, migratePrefab, migrateScene } from '@jam/runtime/migrate';
 import { api } from './api';
+import { rememberEditCamera } from './connection';
 import {
   NODE_TEMPLATES,
   cloneWithNewIds,
@@ -9,6 +11,7 @@ import {
   insertNode,
   moveNodes,
   newId,
+  patchNodes,
   prefabToScene,
   removeNodes,
   sceneToPrefab,
@@ -16,7 +19,7 @@ import {
   uniqueName,
   walk,
 } from './doc';
-import { getState, isAnyDirty, isDocDirty, isPipelineDirty, log, savePref, setState, toast, type Snapshot } from './store';
+import { getState, isAnyDirty, isDocDirty, isPipelineDirty, jsonOf, log, savePref, setState, toast, type Snapshot } from './store';
 
 // ------------------------------------------------------------------ history
 
@@ -52,7 +55,7 @@ export function commit(mutator: (doc: SceneData) => void, sync: Sync, coalesceKe
   if (!s.doc) return;
   const doc = structuredClone(s.doc);
   mutator(doc);
-  if (JSON.stringify(doc) === JSON.stringify(s.doc)) return;
+  if (JSON.stringify(doc) === jsonOf(s.doc)) return;
   pushHistory(snapshot(), coalesceKey);
   setState({ doc });
   applySync(sync, doc);
@@ -124,12 +127,7 @@ export function onTransforming(items: { key: string; jamId?: string; trs: any }[
   const s = getState();
   if (s.bridgeMode !== 'edit' || !s.doc) return;
   dragSnapshot ??= snapshot();
-  const doc = structuredClone(s.doc);
-  for (const it of items) {
-    const n = findNode(doc, it.key);
-    if (n) Object.assign(n, it.trs);
-  }
-  setState({ doc });
+  setState({ doc: patchNodes(s.doc, new Map(items.map((it) => [it.key, it.trs]))) });
 }
 
 export function onTransformed(items: { key: string; jamId?: string; before: any; after: any }[]) {
@@ -137,6 +135,10 @@ export function onTransformed(items: { key: string; jamId?: string; before: any;
   if (s.bridgeMode === 'edit' && s.doc) {
     const snap = dragSnapshot ?? snapshot();
     dragSnapshot = null;
+    if (items.every((i) => JSON.stringify(i.before) === JSON.stringify(i.after))) {
+      setState({ doc: snap.doc }); // dragged back to the start: nothing to record
+      return;
+    }
     const doc = structuredClone(s.doc);
     for (const it of items) {
       const n = findNode(doc, it.key);
@@ -201,6 +203,22 @@ function selectionParent(): string | null {
   return null;
 }
 
+/** a prefab document has exactly one root: "the root level" means "under the prefab root" there */
+function rootParent(parentId: string | null): string | null {
+  const s = getState();
+  if (parentId === null && s.docKind === 'prefab') return s.doc?.nodes[0]?.id ?? null;
+  return parentId;
+}
+const isPrefabRoot = (id: string) => getState().docKind === 'prefab' && getState().doc?.nodes[0]?.id === id;
+
+/** where new nodes appear: the scene-view orbit pivot (what the user is looking at), snapped to 0.5 */
+function spawnPoint(): [number, number, number] | undefined {
+  const st = getState().bridge?.getEditorCamera?.() as { pivot?: number[] } | undefined;
+  if (!st?.pivot) return undefined;
+  const r = (v: number) => Math.round(v * 2) / 2;
+  return [r(st.pivot[0]), 0, r(st.pivot[2])];
+}
+
 export function addNode(template: keyof typeof NODE_TEMPLATES | NodeData, opts: { parentId?: string | null; position?: [number, number, number]; select?: boolean } = {}) {
   const s = getState();
   if (!s.doc || s.playing) return;
@@ -208,7 +226,8 @@ export function addNode(template: keyof typeof NODE_TEMPLATES | NodeData, opts: 
   const node: NodeData = { ...structuredClone(base), id: newId() } as NodeData;
   node.name = uniqueName(s.doc, node.name);
   if (opts.position) node.position = opts.position;
-  const parentId = opts.parentId === undefined ? selectionParent() : opts.parentId;
+  else if (typeof template === 'string' && getState().docKind === 'scene') { const p = spawnPoint(); if (p) node.position = p; }
+  const parentId = rootParent(opts.parentId === undefined ? selectionParent() : opts.parentId);
   commit((d) => insertNode(d, node, parentId), { kind: 'scene' });
   if (opts.select !== false) select([node.id]);
   return node.id;
@@ -217,6 +236,11 @@ export function addNode(template: keyof typeof NODE_TEMPLATES | NodeData, opts: 
 export function deleteNodes(ids = getState().selection) {
   const s = getState();
   if (!s.doc || !ids.length || s.playing) return;
+  if (ids.some(isPrefabRoot)) {
+    toast('프리팹 루트는 삭제할 수 없습니다');
+    ids = ids.filter((id) => !isPrefabRoot(id));
+    if (!ids.length) return;
+  }
   commit((d) => removeNodes(d, ids), { kind: 'scene' });
   select([]);
 }
@@ -224,6 +248,11 @@ export function deleteNodes(ids = getState().selection) {
 export function duplicateNodes(ids = getState().selection) {
   const s = getState();
   if (!s.doc || !ids.length || s.playing) return;
+  if (ids.some(isPrefabRoot)) {
+    toast('프리팹 루트는 복제할 수 없습니다');
+    ids = ids.filter((id) => !isPrefabRoot(id));
+    if (!ids.length) return;
+  }
   const newIds: string[] = [];
   commit((d) => {
     for (const id of ids) {
@@ -270,6 +299,9 @@ export function toggleActive(ids = getState().selection) {
 }
 
 export function reparent(ids: string[], parentId: string | null, index?: number) {
+  ids = ids.filter((id) => !isPrefabRoot(id));
+  if (!ids.length) return;
+  parentId = rootParent(parentId);
   commit((d) => moveNodes(d, ids, parentId, index), { kind: 'scene' });
 }
 
@@ -392,7 +424,7 @@ export async function createPrefab(id: string) {
   root.position = [0, 0, 0];
   root.rotation = [0, 0, 0];
   root.scale = [1, 1, 1];
-  const prefab: PrefabData = { version: 1, root };
+  const prefab: PrefabData = { version: FORMAT_VERSION, root };
   await writeTracked(path, toPrettyJson(prefab));
   s.bridge?.setPrefabs({ [path]: prefab });
   commit((d) => {
@@ -470,9 +502,11 @@ export async function onFsEvent(e: { event: string; path: string }) {
 export async function openDoc(path: string, kind: 'scene' | 'prefab', text?: string) {
   text ??= await api.read(path);
   const data = JSON.parse(text);
+  const migrated = kind === 'prefab' ? migratePrefab(data) : migrateScene(data);
   const doc: SceneData = kind === 'prefab' ? prefabToScene(data) : data;
   const nodeBookmarks = JSON.parse(localStorage.getItem('jam-editor:bookmarks:' + path) ?? '[]');
-  setState({ doc, docPath: path, docKind: kind, savedDoc: JSON.stringify(doc), past: [], future: [], selection: [], selHistory: [[]], selHistIndex: 0, nodeBookmarks });
+  // a migrated (older-format) file opens as modified so saving writes the new format
+  setState({ doc, docPath: path, docKind: kind, savedDoc: migrated ? '' : JSON.stringify(doc), past: [], future: [], selection: [], selHistory: [[]], selHistIndex: 0, nodeBookmarks });
   if (kind === 'scene') localStorage.setItem('jam-editor:lastScene', path);
   const { bridge, bridgeMode } = getState();
   if (bridge && bridgeMode === 'edit') {
@@ -537,10 +571,20 @@ export async function saveAll() {
 
 // ------------------------------------------------------------------ play mode
 
+/** selection before Play, restored on Stop (Unity keeps it) */
+let editSelection: string[] = [];
+/** set when the live inspector changed something during play (for the Stop summary) */
+let liveEdited = false;
+export function markLiveEdited() {
+  liveEdited = true;
+}
+
 export async function play() {
   const s = getState();
   if (s.playing) return stop();
   // unsaved edits are handed to the game iframe in memory (connection.ts unsaved()), nothing is written
+  rememberEditCamera();
+  editSelection = s.selection;
   setState((st) => ({ playing: true, paused: false, selection: [], liveTree: [], viewportNonce: st.viewportNonce + 1, bridge: null, bridgeMode: null }));
 }
 
@@ -549,8 +593,10 @@ export async function stop() {
   const kept: string[] = [];
   if (s.tunablesDirty) kept.push('튜너블');
   if (isPipelineDirty(s)) kept.push('파이프라인');
-  toast(kept.length ? `플레이 종료: ${kept.join('·')} 변경은 유지됨 (Ctrl+S로 저장) · 인스펙터 변경은 폐기` : '플레이 종료: 플레이 중 인스펙터 변경은 폐기됨');
-  setState((st) => ({ playing: false, paused: false, detached: false, selection: [], liveTree: [], viewportNonce: st.viewportNonce + 1, bridge: null, bridgeMode: null }));
+  if (kept.length) toast(`플레이 종료: ${kept.join('·')} 변경은 유지됨 (Ctrl+S로 저장)`);
+  else if (liveEdited) toast('플레이 종료: 플레이 중 인스펙터 변경은 폐기됨');
+  liveEdited = false;
+  setState((st) => ({ playing: false, paused: false, detached: false, selection: editSelection, liveTree: [], viewportNonce: st.viewportNonce + 1, bridge: null, bridgeMode: null }));
 }
 
 export function togglePause() {
@@ -568,6 +614,7 @@ export function stepFrame() {
 }
 
 export function reloadViewport() {
+  rememberEditCamera();
   setState((st) => ({ viewportNonce: st.viewportNonce + 1, bridge: null, bridgeMode: null }));
 }
 

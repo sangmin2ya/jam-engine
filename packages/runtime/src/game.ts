@@ -13,7 +13,7 @@ import {
   type ToneMapping,
 } from 'three';
 import { Component, getComponentClass, type ComponentClass } from './component';
-import { buildNode, applyTransform, type BuildContext } from './nodes';
+import { buildNode, applyTransform, disposeObject, type BuildContext } from './nodes';
 import { PhysicsWorld } from './colliders';
 import { RenderPipeline } from './pipeline/pipeline';
 import { resolveProps } from './props';
@@ -33,6 +33,8 @@ export interface GameOptions {
   play?: boolean;
   pixelRatio?: number;
   antialias?: boolean;
+  /** keep the canvas contents after compositing (needed only for async canvas readback; default false) */
+  preserveDrawingBuffer?: boolean;
   /** start the RAF loop automatically (default true) */
   autoStart?: boolean;
 }
@@ -71,7 +73,11 @@ export class Game {
 
   constructor(opts: GameOptions = {}) {
     this.playing = opts.play !== false;
-    this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: opts.antialias ?? false, preserveDrawingBuffer: true });
+    // preserveDrawingBuffer costs a copy per frame on tiled/mobile GPUs; editor screenshots render and
+    // read back in the same task, so they don't need it
+    this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: opts.antialias ?? false, preserveDrawingBuffer: opts.preserveDrawingBuffer ?? false });
+    // the pipeline renders several passes per frame: count draw calls for the whole frame (reset in tick)
+    this.renderer.info.autoReset = false;
     this.renderer.setPixelRatio(opts.pixelRatio ?? Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -105,6 +111,7 @@ export class Game {
   async loadScene(scene: string | SceneData): Promise<void> {
     const data = typeof scene === 'string' ? findScene(scene) : scene;
     if (!data) throw new Error(`[jam] scene not found: ${scene}`);
+    const token = ++this.loadToken;
     this.clearScene();
     this.sceneData = data;
     this.applySettings(data.settings);
@@ -112,8 +119,11 @@ export class Game {
     for (const n of data.nodes) this.scene.add(buildNode(n, ctx));
     this.pickCamera();
     await Promise.all(ctx.pending);
+    // a newer loadScene() started while models were loading: its clearScene() destroyed our objects
+    if (token !== this.loadToken) return;
     this.startAnimations();
     this.flushAwake();
+    this.invalidate();
     emitHook('scene', this);
   }
 
@@ -136,10 +146,11 @@ export class Game {
     for (const list of this.components.values()) for (const c of list) c.onDestroy();
     this.components.clear();
     this.pendingStart = [];
+    this.pendingAwake = [];
     this.physics.clear();
     this.mixers.clear();
     this.nodes.clear();
-    for (const child of [...this.scene.children]) if (child !== this.ambient) this.scene.remove(child);
+    for (const child of [...this.scene.children]) if (child !== this.ambient) { this.scene.remove(child); disposeObject(child); }
   }
 
   applySettings(s: SceneSettings = {}) {
@@ -195,6 +206,7 @@ export class Game {
       if (o.userData.jamId && this.nodes.get(o.userData.jamId) === o) this.nodes.delete(o.userData.jamId);
     });
     obj.removeFromParent();
+    disposeObject(obj);
   }
 
   find(name: string): Object3D | undefined {
@@ -216,6 +228,7 @@ export class Game {
   // ------------------------------------------------------------ components
 
   private pendingAwake: Component[] = [];
+  private loadToken = 0;
 
   addComponentFromData(obj: Object3D, type: string, props: Record<string, unknown> | undefined, enabled = true, node?: NodeData): Component | null {
     const C = getComponentClass(type);
@@ -335,10 +348,32 @@ export class Game {
     const loop = () => {
       this.raf = requestAnimationFrame(loop);
       const now = performance.now();
+      if (this.renderOnDemand && !this.playing && !this.needsRender && !this.mixers.size && !this.updaters.size && !this.hasEditUpdates()) {
+        this.lastTime = now;
+        return; // edit viewport idle: nothing changed, skip the frame
+      }
+      this.needsRender = false;
       this.tick(Math.min((now - this.lastTime) / 1000, 0.1));
       this.lastTime = now;
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  /**
+   * Edit viewport only: skip frames while nothing changes (no idle CPU/GPU burn).
+   * Anything that changes what's on screen must call invalidate().
+   */
+  renderOnDemand = false;
+  private needsRender = true;
+  invalidate() {
+    this.needsRender = true;
+  }
+  /** executeInEditMode components that override update() keep the edit viewport animating */
+  private hasEditUpdates() {
+    for (const list of this.components.values())
+      for (const c of list)
+        if (c.enabled && (c.constructor as ComponentClass).executeInEditMode && c.update !== Component.prototype.update) return true;
+    return false;
   }
 
   stop() {
@@ -350,7 +385,40 @@ export class Game {
     this.stepOnce = true;
   }
 
+  /**
+   * Frame profile (ms, smoothed). Always-on segments are a handful of performance.now() calls;
+   * per-component-type timing only runs while `profiling` is true (Stats panel open).
+   */
+  profiling = false;
+  readonly prof = {
+    cpu: 0, scripts: 0, physics: 0, anim: 0, render: 0,
+    calls: 0, triangles: 0,
+    byType: new Map<string, { ms: number; count: number }>(),
+  };
+  private profSmooth(key: 'cpu' | 'scripts' | 'physics' | 'anim' | 'render', v: number) {
+    this.prof[key] += (v - this.prof[key]) * 0.1;
+  }
+  private runUpdate(c: Component, dt: number, late: boolean) {
+    if (!this.profiling) {
+      try { late ? c.lateUpdate(dt) : c.update(dt); } catch (e) { console.error(`[jam] ${c.type}.${late ? 'lateUpdate' : 'update'}() failed`, e); }
+      return;
+    }
+    const t = performance.now();
+    try { late ? c.lateUpdate(dt) : c.update(dt); } catch (e) { console.error(`[jam] ${c.type}.${late ? 'lateUpdate' : 'update'}() failed`, e); }
+    const ms = performance.now() - t;
+    let e = this.prof.byType.get(c.type);
+    if (!e) this.prof.byType.set(c.type, (e = { ms: 0, count: 0 }));
+    e.ms += ms; // accumulated per frame (update + lateUpdate), smoothed in tick()
+    if (!late) e.count++;
+  }
+
   tick(rawDt: number) {
+    const t0 = performance.now();
+    this.renderer.info.reset();
+    const byType = this.profiling ? this.prof.byType : null;
+    const frameType = byType ? new Map<string, number>() : null;
+    if (byType) for (const [k, e] of byType) { frameType!.set(k, e.ms); e.ms = 0; e.count = 0; }
+    let tScripts = 0, tPhysics = 0, tAnim = 0;
     const advance = !this.paused || this.stepOnce;
     const dt = advance ? (this.stepOnce ? 1 / 60 : rawDt) * this.timeScale : 0;
     this.stepOnce = false;
@@ -368,22 +436,39 @@ export class Game {
         }
       }
       const runEdit = !this.playing;
+      let t = performance.now();
       for (const list of this.components.values()) {
         for (const c of list) {
           if (!c.enabled || !c._started) continue;
           if (runEdit && !(c.constructor as ComponentClass).executeInEditMode) continue;
-          try { c.update(dt); } catch (e) { console.error(`[jam] ${c.type}.update() failed`, e); }
+          this.runUpdate(c, dt, false);
         }
       }
       for (const fn of this.updaters) fn(dt);
+      tScripts += performance.now() - t;
+      t = performance.now();
       for (const m of this.mixers) m.update(dt);
       this.scene.updateMatrixWorld();
+      tAnim = performance.now() - t;
+      t = performance.now();
       if (this.playing) this.physics.step();
-      for (const list of this.components.values()) for (const c of list) if (c.enabled && c._started && this.playing) c.lateUpdate(dt);
+      tPhysics = performance.now() - t;
+      t = performance.now();
+      if (this.playing) for (const list of this.components.values()) for (const c of list) if (c.enabled && c._started) this.runUpdate(c, dt, true);
+      tScripts += performance.now() - t;
     }
     emitHook('beforeRender', this);
+    const tr = performance.now();
     this.render(dt);
+    this.profSmooth('render', performance.now() - tr);
+    this.prof.calls = this.renderer.info.render.calls;
+    this.prof.triangles = this.renderer.info.render.triangles;
     emitHook('afterRender', this);
+    this.profSmooth('scripts', tScripts);
+    this.profSmooth('physics', tPhysics);
+    this.profSmooth('anim', tAnim);
+    this.profSmooth('cpu', performance.now() - t0);
+    if (byType) for (const [k, e] of byType) { const prev = frameType!.get(k) ?? e.ms; e.ms = prev + (e.ms - prev) * 0.1; }
   }
 
   render(dt = 0) {
@@ -398,6 +483,7 @@ export class Game {
     this.renderer.setSize(w, h, false);
     updateCameraAspect(this.camera, w / h);
     if (this.renderCamera) updateCameraAspect(this.renderCamera, w / h);
+    this.invalidate();
   }
 
   dispose() {

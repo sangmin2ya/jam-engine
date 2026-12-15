@@ -98,7 +98,7 @@ export interface EditorState {
   space: 'local' | 'world';
   pivotMode: 'pivot' | 'center';
   snap: { enabled: boolean; translate: number; rotate: number; scale: number };
-  view: { grid: boolean; helpers: boolean; colliders: boolean; pipelineInScene: boolean; view: 'scene' | 'game'; pip: boolean };
+  view: { grid: boolean; helpers: boolean; colliders: boolean; gameColliders?: boolean; pipelineInScene: boolean; view: 'scene' | 'game'; pip: boolean };
   is2D: boolean;
   ortho: boolean;
   colliderEdit: boolean;
@@ -186,11 +186,22 @@ export const useEditor = create<EditorState>(() => ({
 export const getState = useEditor.getState;
 export const setState = useEditor.setState;
 
+/**
+ * JSON of a document, memoised by object identity. Docs are replaced (never mutated in place) on
+ * every edit, so selectors that run on every store change (logs, live tree, toasts) don't
+ * re-serialise an unchanged scene.
+ */
+const jsonCache = new WeakMap<object, string>();
+export function jsonOf(v: object): string {
+  let j = jsonCache.get(v);
+  if (j === undefined) jsonCache.set(v, (j = JSON.stringify(v)));
+  return j;
+}
 export function isDocDirty(s: EditorState = getState()) {
-  return !!s.doc && JSON.stringify(s.doc) !== s.savedDoc;
+  return !!s.doc && jsonOf(s.doc) !== s.savedDoc;
 }
 export function isPipelineDirty(s: EditorState = getState()) {
-  return JSON.stringify(s.pipeline) !== s.savedPipeline;
+  return jsonOf(s.pipeline) !== s.savedPipeline;
 }
 export function isAnyDirty(s: EditorState = getState()) {
   return isDocDirty(s) || isPipelineDirty(s) || s.tunablesDirty || s.overridesDirty;

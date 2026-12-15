@@ -43,9 +43,20 @@ function onEvent(event: string, raw: any): any {
   }
 }
 
+/** last scene-view camera pose, restored when the edit viewport reconnects */
+let editCamera: any = null;
+export function rememberEditCamera() {
+  const s = getState();
+  if (s.bridge && s.bridgeMode === 'edit') {
+    try { editCamera = structuredClone(s.bridge.getEditorCamera()); } catch {}
+  }
+}
+window.addEventListener('beforeunload', () => rememberEditCamera());
+
 async function connect(bridge: BridgeAPI, mode: 'edit' | 'play' | 'compat') {
   bridge.setListener(onEvent);
-  setState({ bridge, bridgeMode: mode, schemas: bridge.schemas() as any });
+  // structuredClone: keeping iframe-realm objects would keep the old iframe alive after Play/Stop
+  setState({ bridge, bridgeMode: mode, schemas: structuredClone(bridge.schemas()) as any });
   const s = getState();
   const gameAspect = s.gameRes.w ? s.gameRes.w / s.gameRes.h : 16 / 9;
   bridge.setGameAspect(gameAspect);
@@ -61,6 +72,8 @@ async function connect(bridge: BridgeAPI, mode: 'edit' | 'play' | 'compat') {
   if (mode === 'edit') {
     bridge.set2D(s.is2D);
     bridge.setProjection(s.ortho);
+    // the edit viewport is re-created on Play/Stop and HMR: keep the scene-view camera where it was
+    if (editCamera) bridge.setEditorCamera(editCamera);
     bridge.setViewOptions(s.view);
     bridge.setPipeline(s.pipeline);
     if (s.doc) {

@@ -66,8 +66,11 @@ export function setTunable(group: string, key: string, value: unknown) {
   const g = groups.get(group);
   if (!g) return;
   g.values[key] = value;
+  liveSet.add(group + '\u0000' + key);
   listeners.forEach((l) => l(group, key, value));
 }
+/** keys changed at runtime (editor tuning): a later reload of tunables.json (HMR) must not revert them */
+const liveSet = new Set<string>();
 
 /** Apply values saved in data/tunables.json */
 export function loadTunables(data: Record<string, Record<string, unknown>> | undefined) {
@@ -75,7 +78,7 @@ export function loadTunables(data: Record<string, Record<string, unknown>> | und
   for (const [name, vals] of Object.entries(saved)) {
     const g = groups.get(name);
     if (!g) continue;
-    for (const [k, v] of Object.entries(vals)) if (k in g.schema) g.values[k] = v;
+    for (const [k, v] of Object.entries(vals)) if (k in g.schema && !liveSet.has(name + '\u0000' + k)) g.values[k] = v;
   }
 }
 

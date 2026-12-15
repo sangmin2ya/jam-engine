@@ -93,3 +93,54 @@ describe('compat object paths', () => {
     expect(objectPath(d, root)).toBe('#2/Leaf');
   });
 });
+
+// ---- regressions from the review round
+import { Euler, Quaternion, MathUtils } from 'three';
+import { xyzToYxz, migrateScene } from '../packages/runtime/src/migrate';
+import { patchNodes, sceneToPrefab, prefabToScene } from '../packages/editor/src/doc';
+
+describe('format migration v1 → v2', () => {
+  it('re-expresses XYZ rotations as the same orientation in YXZ', () => {
+    for (const r of [[-55, 35, 0], [10, 20, 30], [-89, 45, 12], [170, -60, 95]] as [number, number, number][]) {
+      const out = xyzToYxz(r);
+      const qa = new Quaternion().setFromEuler(new Euler(...r.map((v) => v * MathUtils.DEG2RAD) as [number, number, number], 'XYZ'));
+      const qb = new Quaternion().setFromEuler(new Euler(...out.map((v) => v * MathUtils.DEG2RAD) as [number, number, number], 'YXZ'));
+      expect(Math.abs(qa.dot(qb))).toBeCloseTo(1, 6);
+    }
+  });
+  it('migrates once and bumps the version', () => {
+    const s: any = { version: 1, nodes: [{ id: 'a', name: 'A', type: 'empty', rotation: [-55, 35, 0] }] };
+    expect(migrateScene(s)).toBe(true);
+    const once = s.nodes[0].rotation.slice();
+    expect(migrateScene(s)).toBe(false);
+    expect(s.nodes[0].rotation).toEqual(once);
+    expect(s.version).toBe(2);
+  });
+});
+
+describe('review fixes', () => {
+  it('toPrettyJson keeps commas inside string array items', () => {
+    const v = { tags: ['a,b', 'c'], n: [1, 2.5, -3] };
+    expect(JSON.parse(toPrettyJson(v))).toEqual(v);
+    expect(toPrettyJson(v)).toContain('[1, 2.5, -3]');
+  });
+  it('sceneToPrefab never drops extra top-level nodes', () => {
+    const doc = prefabToScene({ version: 2, root: { id: 'r', name: 'R', type: 'empty' } } as any);
+    insertNode(doc, { id: 'x', name: 'X', type: 'empty' } as any, null);
+    const p = sceneToPrefab(doc);
+    expect(p.root.children?.map((c) => c.id)).toEqual(['x']);
+  });
+  it('patchNodes copies only the changed path', () => {
+    const s = scene();
+    const out = patchNodes(s, new Map([['a1', { position: [1, 2, 3] as [number, number, number] }]]));
+    expect(out.nodes[0].children![0].position).toEqual([1, 2, 3]);
+    expect(out.nodes[1]).toBe(s.nodes[1]); // untouched sibling shared
+    expect(s.nodes[0].children![0].position).toBeUndefined(); // original untouched
+  });
+  it('tunables edited at runtime survive a reload of tunables.json', () => {
+    const cfg = tunables('t2', { speed: 5 });
+    setTunable('t2', 'speed', 9);
+    loadTunables({ t2: { speed: 3 } });
+    expect(cfg.speed).toBe(9);
+  });
+});

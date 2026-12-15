@@ -217,10 +217,13 @@ export const ACTIONS: Record<string, ActionDef> = {
     label: '콜라이더 표시 토글', scope: 'global', keys: ['Alt+KeyC'],
     run: () => {
       const s = getState();
-      const view = { ...s.view, colliders: !s.view.colliders };
+      // toggles the setting of the view you are looking at: Game view / play → game colliders
+      const game = (s.playing && !s.detached) || (s.projectKind === 'compat' && !s.detached) || s.view.view === 'game';
+      const view = game ? { ...s.view, gameColliders: !s.view.gameColliders } : { ...s.view, colliders: !s.view.colliders };
       setState({ view });
       savePref('view', view);
-      s.bridge?.setViewOptions(view);
+      s.bridge?.setViewOptions(s.bridgeMode === 'edit' ? view : { ...view, view: 'game' });
+      toast(`콜라이더 표시 ${(game ? view.gameColliders : view.colliders) ? '켬' : '끔'}${game ? ' (Game 뷰)' : ''}`);
     },
   },
 

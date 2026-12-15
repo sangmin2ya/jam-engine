@@ -148,8 +148,14 @@ definePass({
     paletteCount: { value: 2 },
   },
   setUniforms(u, p) {
+    // runs every frame: only rebuild the colour table when the palette selection actually changes
+    const key = p.palette === 'custom' ? 'custom:' + (p.customColors ?? '') : p.palette;
+    const pc = u.paletteColors as { value: any; userKey?: string };
+    if (pc.userKey === key) return;
+    pc.userKey = key;
     const list = p.palette === 'custom' ? parsePalette(p.customColors ?? '') : PALETTES[p.palette] ?? PALETTES['sweetie-16'];
-    const flat = new Float32Array(MAX_PALETTE * 3);
+    const flat = (u.paletteColors.value instanceof Float32Array ? u.paletteColors.value : new Float32Array(MAX_PALETTE * 3)) as Float32Array;
+    flat.fill(0);
     list.forEach((hex, i) => {
       const n = parseInt(hex.slice(1), 16);
       flat[i * 3] = ((n >> 16) & 255) / 255;

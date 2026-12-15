@@ -139,6 +139,25 @@ export function readTransform(obj: Object3D) {
   };
 }
 
+/** mark a GPU resource as owned by one node, so disposeObject() may free it (shared/cached ones are left alone) */
+function own<T extends { userData: Record<string, any> }>(r: T): T {
+  r.userData.jamOwned = true;
+  return r;
+}
+
+/**
+ * Free GPU resources owned by an object subtree: light shadow maps, per-node materials and
+ * geometries. Cached primitive geometry and GLTF-shared resources are not touched.
+ */
+export function disposeObject(root: Object3D) {
+  root.traverse((o: any) => {
+    if (o.isLight) o.dispose?.();
+    if (o.geometry?.userData?.jamOwned) o.geometry.dispose();
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) if (m.userData?.jamOwned) m.dispose();
+  });
+}
+
 /** Create the Object3D for a single node (without children). */
 function createObject(node: NodeData, ctx: BuildContext): Object3D {
   const p: any = resolveProps(NODE_SCHEMAS[node.type] ?? {}, node.props);
@@ -154,6 +173,7 @@ function createObject(node: NodeData, ctx: BuildContext): Object3D {
             flatShading: p.flatShading,
           });
       if (p.shape === 'plane') mat.side = DoubleSide;
+      own(mat);
       const m = new Mesh(geometry(p.shape), mat);
       m.castShadow = p.castShadow;
       m.receiveShadow = p.receiveShadow;
@@ -182,7 +202,7 @@ function createObject(node: NodeData, ctx: BuildContext): Object3D {
                         c.emissiveIntensity = p.emissiveIntensity;
                       }
                       c.needsUpdate = true;
-                      return c;
+                      return own(c);
                     });
                     o.material = Array.isArray(o.material) ? mats : mats[0];
                   }
@@ -248,7 +268,7 @@ function createObject(node: NodeData, ctx: BuildContext): Object3D {
     case 'sprite': {
       const color = new Color(p.color);
       if (p.billboard) {
-        const s = new Sprite(new SpriteMaterial({ color, transparent: true }));
+        const s = new Sprite(own(new SpriteMaterial({ color, transparent: true })));
         if (p.texture)
           ctx.pending.push(
             loadTexture(p.texture, p.pixelArt).then((t) => {
@@ -263,14 +283,15 @@ function createObject(node: NodeData, ctx: BuildContext): Object3D {
         wrap.add(s);
         return wrap;
       }
-      const m = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color, transparent: true, side: DoubleSide, alphaTest: 0.01 }));
+      const m = new Mesh(own(new PlaneGeometry(1, 1)), own(new MeshBasicMaterial({ color, transparent: true, side: DoubleSide, alphaTest: 0.01 })));
       if (p.texture)
         ctx.pending.push(
           loadTexture(p.texture, p.pixelArt).then((t) => {
             (m.material as MeshBasicMaterial).map = t;
             (m.material as MeshBasicMaterial).needsUpdate = true;
             const img: any = t.image;
-            m.geometry = new PlaneGeometry(img.width / p.ppu, img.height / p.ppu);
+            m.geometry.dispose();
+            m.geometry = own(new PlaneGeometry(img.width / p.ppu, img.height / p.ppu));
           }).catch((e) => console.warn(`[jam] texture load failed: ${p.texture}`, e)),
         );
       return m;

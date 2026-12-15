@@ -172,6 +172,11 @@ function ViewportToolbar({ live, gameView }: { live: boolean; gameView: boolean 
           </div>
         );
       })()}
+      {gameView && !s.detached && (
+        <button className={'tool-btn text toggle' + (s.view.gameColliders ? ' active' : '')} title="Game 뷰에 콜라이더 표시 (Alt+C)" onClick={() => setView({ gameColliders: !s.view.gameColliders })}>
+          <Icon name="shield" size={14} /> {narrow ? '' : '콜라이더'}
+        </button>
+      )}
       {gameView && (
         <>
           <Select value={s.gameRes.label} options={GAME_RESOLUTIONS.map((r) => r.label)} onChange={(label) => { const gameRes = GAME_RESOLUTIONS.find((r) => r.label === label)!; setState({ gameRes }); savePref('gameRes', gameRes); }} />

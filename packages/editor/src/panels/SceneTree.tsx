@@ -53,6 +53,17 @@ export function SceneTree() {
   const playing = useEditor((s) => s.playing);
   const projectKind = useEditor((s) => s.projectKind);
   const selection = useEditor((s) => s.selection);
+  // reveal the selected row (viewport picks, new nodes, drops…) without jumping if already visible
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const lastSel = selection[selection.length - 1];
+  useEffect(() => {
+    if (!lastSel) return;
+    const id = requestAnimationFrame(() => {
+      const el = rowsRef.current?.querySelector(`[data-id="${CSS.escape(lastSel)}"]`);
+      el?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [lastSel]);
   const expanded = useEditor((s) => s.expanded);
   const renaming = useEditor((s) => s.renaming);
   const filter = useEditor((s) => s.hierarchyFilter);
@@ -253,7 +264,7 @@ export function SceneTree() {
         </div>
       )}
       {live && <div className="live-banner"><Icon name={playing ? 'play' : 'plug'} size={12} /> {playing ? '플레이 중: 실행 중인 씬 (라이브)' : '호환 모드: 실행 중인 씬 (라이브)'}</div>}
-      <div className="tree-rows" onDragOver={(e) => onDragOver(e, null)} onDrop={(e) => onDrop(e, null)}>
+      <div className="tree-rows" ref={rowsRef} onDragOver={(e) => onDragOver(e, null)} onDrop={(e) => onDrop(e, null)}>
         {rows.map((row, i) => (
           <div
             key={row.id}
@@ -335,7 +346,7 @@ export function SceneTree() {
             </span>
           </div>
         ))}
-        {!rows.length && <div className="empty-hint">{live ? '연결 대기 중…' : doc ? '노드가 없습니다. + 버튼으로 추가하세요.' : '씬을 열어주세요 (FileSystem에서 .scene.json 더블클릭)'}</div>}
+        {!rows.length && <div className="empty-hint">{live ? '연결 대기 중…' : doc ? (filter ? '검색 결과 없음' : '노드가 없습니다. + 버튼으로 추가하세요.') : '씬을 열어주세요 (FileSystem에서 .scene.json 더블클릭)'}</div>}
       </div>
       {metaPopup && (
         <MetaPopup id={metaPopup.id} x={metaPopup.x} y={metaPopup.y} onClose={() => setMetaPopup(null)} />

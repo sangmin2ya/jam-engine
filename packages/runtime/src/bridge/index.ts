@@ -23,6 +23,7 @@ import {
   createGrid,
   createIcon,
   createMarkerMesh,
+  disposeHelper,
   cameraHelperFor,
   worldBounds,
   localMeshBounds,
@@ -48,6 +49,8 @@ export interface ViewOptions {
   grid: boolean;
   helpers: boolean;
   colliders: boolean;
+  /** collider wireframes in the Game view / play mode (off by default, like Unity's gizmos toggle) */
+  gameColliders?: boolean;
   pipelineInScene: boolean;
   view: 'scene' | 'game';
   pip: boolean;
@@ -105,10 +108,12 @@ class Bridge {
     this.editorCam.onChange = () => {
       if (this.controls) this.controls.camera = this.editorCam.camera;
       this.emitCameraThrottled();
+      this.onFrameNeeded?.();
     };
 
     this.controls = new TransformControls(this.editorCam.camera, canvas);
     this.controls.size = 1.35;
+    this.controls.addEventListener('change', () => this.onFrameNeeded?.());
     this.controls.setSize(0.9);
     this.controls.addEventListener('dragging-changed', (e: any) => (this.editorCam.enabled = !e.value && this.inputActive));
     this.controls.addEventListener('mouseDown', () => this.beginDrag());
@@ -154,11 +159,12 @@ class Bridge {
 
   async loadScene(data: SceneData) {
     if (!this.game) return;
-    const keep = this.selectionKeys();
+    const gen = ++this.loadGen;
     this.sceneData = structuredClone(data);
     await this.game.loadScene(this.sceneData);
+    if (gen !== this.loadGen) return; // a newer load superseded this one
     this.rebuildIcons();
-    this.setSelection(keep);
+    this.setSelection(this.wantSel);
   }
 
   /** transform-only update (no rebuild) */
@@ -193,7 +199,7 @@ class Bridge {
     (game as any).flushAwake?.();
     await Promise.all(ctx.pending);
     this.rebuildIcons();
-    this.setSelection(this.selectionKeys().map((k) => (k === node.id ? node.id : k)));
+    this.setSelection(this.wantSel);
   }
 
   applySettings(s: SceneSettings) {
@@ -248,7 +254,12 @@ class Bridge {
     return this.selection.map((o) => this.keyOf(o)).filter(Boolean);
   }
 
+  /** last selection the editor asked for: re-resolved after rebuilds (new nodes may not exist yet) */
+  private wantSel: string[] = [];
+  private loadGen = 0;
+
   setSelection(keys: string[]) {
+    this.wantSel = [...keys];
     this.selection = keys.map((k) => this.objOf(k)).filter((o): o is Object3D => !!o);
     this.selBoxes.set(this.selection);
     if (this.camHelper) {
@@ -363,7 +374,8 @@ class Bridge {
     const items = this.dragStart.items.map((it) => ({ key: this.keyOf(it.obj), jamId: it.obj.userData.jamId, before: it.before, after: readTransform(it.obj) }));
     this.dragStart = null;
     this.refreshGizmo();
-    if (items.some((i) => JSON.stringify(i.before) !== JSON.stringify(i.after))) this.emit('transformed', items);
+    // always emitted (even if the object ended where it started) so the editor can close the drag
+    this.emit('transformed', items);
   }
 
   // ------------------------------------------------------------ view
@@ -425,6 +437,8 @@ class Bridge {
 
   /** coalesce camera changes to one event per animation frame (the axis gizmo follows smoothly, and the final pose is never dropped) */
   private camEmitQueued = false;
+  /** set by the edit viewport (render on demand) */
+  onFrameNeeded?: () => void;
   private emitCameraThrottled() {
     if (this.camEmitQueued) return;
     this.camEmitQueued = true;
@@ -638,9 +652,46 @@ class Bridge {
 
   // ------------------------------------------------------------ capture & stats
 
+  /** Stats panel open: per-component-type timing on */
+  setProfiling(on: boolean) {
+    if (this.game) this.game.profiling = on;
+  }
+
   getStats() {
     const i = this.renderer.info;
-    return { fps: this.fps, calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs?.length ?? 0 };
+    const g = this.game;
+    let objects = 0, meshes = 0, lights = 0, shadowLights = 0;
+    this.scene.traverse((o: any) => {
+      if (o.userData[HELPER_LAYER_FLAG]) return;
+      objects++;
+      if (o.isMesh || o.isSkinnedMesh) meshes++;
+      if (o.isLight) { lights++; if (o.castShadow) shadowLights++; }
+    });
+    let components = 0;
+    if (g) for (const list of (g as any).components.values()) components += list.length;
+    const p = this.pipeline?.prof;
+    return {
+      fps: this.fps,
+      frameMs: this.frameMs,
+      history: [...this.frameHist],
+      cpu: g ? {
+        total: g.prof.cpu,
+        scripts: g.prof.scripts,
+        physics: g.prof.physics,
+        anim: g.prof.anim,
+        render: g.prof.render,
+        helpers: this.helperMs,
+      } : null,
+      render: p ? { scene: p.scene, normal: p.normal, post: p.post } : null,
+      calls: g ? g.prof.calls : i.render.calls,
+      triangles: g ? g.prof.triangles : i.render.triangles,
+      geometries: i.memory.geometries,
+      textures: i.memory.textures,
+      programs: i.programs?.length ?? 0,
+      counts: { objects, meshes, lights, shadowLights, components, colliders: g?.physics.colliders.size ?? 0, pairs: g?.physics.pairCount ?? 0 },
+      byType: g && g.profiling ? [...g.prof.byType].map(([type, e]) => ({ type, ms: e.ms, count: e.count })).sort((a, b) => b.ms - a.ms).slice(0, 8) : [],
+      heapMB: (performance as any).memory ? Math.round((performance as any).memory.usedJSHeapSize / 1048576) : null,
+    };
   }
 
   /** render the game camera at a given size and return a PNG data URL */
@@ -677,7 +728,10 @@ class Bridge {
   }
 
   private rebuildIcons() {
-    for (const icon of this.icons.values()) this.helperScene.remove(icon);
+    for (const icon of this.icons.values()) {
+      this.helperScene.remove(icon);
+      disposeHelper(icon);
+    }
     this.icons.clear();
     this.scene.traverse((o: any) => {
       if (o.userData[HELPER_LAYER_FLAG]) return;
@@ -705,6 +759,11 @@ class Bridge {
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
       this.frames++;
+      const ft = now - this.lastFrame;
+      this.lastFrame = now;
+      this.frameMs += (ft - this.frameMs) * 0.1;
+      this.frameHist.push(Math.round(ft * 10) / 10);
+      if (this.frameHist.length > 120) this.frameHist.shift();
       if (now - this.fpsTime > 500) {
         this.fps = Math.round((this.frames * 1000) / (now - this.fpsTime));
         this.frames = 0;
@@ -751,8 +810,20 @@ class Bridge {
     };
   }
 
+  private frameHist: number[] = [];
+  private frameMs = 16.7;
+  private lastFrame = performance.now();
+  private helperMs = 0;
+
   private drawHelpers(render: (s: Object3D, c: Camera) => void) {
-    const showHelpers = this.mode === 'edit' ? this.view.view === 'scene' : this.detached || this.view.colliders;
+    const t = performance.now();
+    this.drawHelpersInner(render);
+    this.helperMs += (performance.now() - t - this.helperMs) * 0.1;
+  }
+
+  private drawHelpersInner(render: (s: Object3D, c: Camera) => void) {
+    const sceneViewNow = this.mode === 'edit' ? this.view.view === 'scene' : this.detached;
+    const showHelpers = sceneViewNow || !!this.view.gameColliders;
     if (!showHelpers && !(this.mode === 'edit' && this.view.pip)) return;
     const r = this.renderer;
     const cam = this.mode === 'edit' ? (this.view.view === 'scene' ? this.editorCam.camera : this.gameCameraGetter()) : this.detached ? this.editorCam.camera : this.gameCameraGetter();
@@ -773,7 +844,7 @@ class Bridge {
       if (!(icon as any).isSprite) icon.quaternion.copy(o.getWorldQuaternion(new Quaternion()));
       icon.visible = sceneView && this.view.helpers;
     }
-    if (this.game) this.colGizmos.sync(this.game, this.view.colliders && (sceneView || this.mode === 'play'), sceneView || this.view.colliders ? undefined : new Set(this.selection));
+    if (this.game) this.colGizmos.sync(this.game, sceneView ? this.view.colliders : !!this.view.gameColliders);
     this.colHandles.update(cam);
     this.camHelper?.update();
     this.grid.visible = sceneView && this.view.grid;
@@ -1100,14 +1171,42 @@ let current: Bridge | null = null;
 /** edit-mode viewport page (/__jam/viewport) */
 export async function startViewport(root: HTMLElement) {
   const game = new Game({ container: root, play: false, pipeline: getProjectData().pipeline });
+  game.renderOnDemand = true;
   game.start();
   const bridge = new Bridge('edit', { renderer: game.renderer, scene: game.scene, camera: () => game.camera, game });
+  invalidateOnChange(bridge, game);
   bridge.setViewOptions({ view: 'scene' });
   current = bridge;
   (window as any).__JAM_BRIDGE__ = bridge;
   forwardHmr(bridge);
   editorHost()?.connect(bridge, 'edit');
   return bridge;
+}
+
+/**
+ * The edit viewport renders on demand. Every bridge API call (the editor's only way to change
+ * things), every input event on the canvas and every editor-camera / gizmo change requests a frame;
+ * async API calls request another one when they settle (models finish loading, etc.).
+ */
+function invalidateOnChange(bridge: Bridge, game: Game) {
+  const inv = () => game.invalidate();
+  const b = bridge as any;
+  for (const k of Object.getOwnPropertyNames(Object.getPrototypeOf(bridge))) {
+    if (k === 'constructor' || typeof b[k] !== 'function') continue;
+    const f = b[k].bind(bridge);
+    b[k] = (...args: unknown[]) => {
+      const r = f(...args);
+      inv();
+      if (r && typeof r.then === 'function') r.then(inv, inv);
+      return r;
+    };
+  }
+  const canvas = game.renderer.domElement;
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'dragover', 'drop']) canvas.addEventListener(ev, inv, { passive: true });
+  window.addEventListener('keydown', inv);
+  window.addEventListener('keyup', inv);
+  window.addEventListener('resize', inv);
+  b.onFrameNeeded = inv;
 }
 
 /** auto: inside the real game page opened by the editor (play / compat mode) */

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./compat": "./src/compat.ts",
-    "./bridge": "./src/bridge/index.ts"
+    "./bridge": "./src/bridge/index.ts",
+    "./migrate": "./src/migrate.ts"
   },
   "peerDependencies": {
     "three": ">=0.170.0"

@@ -241,6 +241,12 @@ export class RenderPipeline {
     return this.activePasses.some((p) => p.def.renderScale && p.def.renderScale(p.params) < 1);
   }
 
+  /** CPU time (ms, smoothed) spent submitting each stage; GPU time is not measured */
+  readonly prof = { scene: 0, normal: 0, post: 0 };
+  private smooth(k: 'scene' | 'normal' | 'post', v: number) {
+    this.prof[k] += (v - this.prof[k]) * 0.1;
+  }
+
   render(dt = 0, camera: Camera = this.camera) {
     this.time += dt;
     const r = this.renderer;
@@ -249,7 +255,11 @@ export class RenderPipeline {
       r.toneMapping = this.toneMapping;
       r.toneMappingExposure = this.exposure;
       r.setRenderTarget(null);
+      const t = performance.now();
       r.render(this.scene, camera);
+      this.smooth('scene', performance.now() - t);
+      this.smooth('normal', 0);
+      this.smooth('post', 0);
       return;
     }
 
@@ -269,9 +279,12 @@ export class RenderPipeline {
     const snap = active.find((p) => p.def.name === 'pixelate')?.params.snapCamera && (camera as any).isOrthographicCamera;
     const restore = snap ? snapCamera(camera as OrthographicCamera, h) : null;
 
+    let t = performance.now();
     r.setRenderTarget(this.rtScene);
     r.clear();
     r.render(this.scene, camera);
+    this.smooth('scene', performance.now() - t);
+    t = performance.now();
 
     if (active.some((p) => p.def.needsNormal)) {
       const bg = this.scene.background;
@@ -279,16 +292,25 @@ export class RenderPipeline {
       this.scene.background = null;
       this.scene.fog = null;
       this.scene.overrideMaterial = this.normalMat;
+      // shadow maps were already rendered by the colour pass this frame; three would redo them
+      const shadowAuto = r.shadowMap.autoUpdate;
+      const matrixAuto = this.scene.matrixWorldAutoUpdate;
+      r.shadowMap.autoUpdate = false;
+      this.scene.matrixWorldAutoUpdate = false;
       r.setRenderTarget(this.rtNormal);
       r.setClearColor(0x8080ff, 1);
       r.clear();
       r.render(this.scene, camera);
       r.setClearColor(0x000000, 0);
+      r.shadowMap.autoUpdate = shadowAuto;
+      this.scene.matrixWorldAutoUpdate = matrixAuto;
       this.scene.overrideMaterial = null;
       this.scene.background = bg;
       this.scene.fog = fog;
     }
     restore?.();
+    this.smooth('normal', performance.now() - t);
+    t = performance.now();
 
     // decode HDR -> display
     this.decodeMat.uniforms.tDiffuse.value = this.rtScene.texture;
@@ -318,6 +340,7 @@ export class RenderPipeline {
     this.blitMat.uniforms.tDiffuse.value = src.texture;
     this.draw(this.blitMat, null);
     r.toneMapping = prevTone;
+    this.smooth('post', performance.now() - t);
   }
 
   /** read the final low-res frame size (for screenshots / UI) */

@@ -63,7 +63,8 @@ export interface CameraBookmark {
 }
 
 export interface SceneData {
-  version: 1;
+  /** file format version (see migrate.ts) */
+  version: number;
   settings?: SceneSettings;
   nodes: NodeData[];
   /** editor-only data (camera bookmarks, etc). ignored by the runtime */
@@ -71,7 +72,7 @@ export interface SceneData {
 }
 
 export interface PrefabData {
-  version: 1;
+  version: number;
   root: NodeData;
 }
 
