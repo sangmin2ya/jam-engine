@@ -1,7 +1,7 @@
 // @jam/vite-plugin — serves the editor at /__editor, exposes a file API to it,
 // collects project data (scenes, prefabs, components, passes, data/*.json) into
 // `virtual:jam/project`, and injects the editor bridge into pages in dev.
-import { gitCommit, gitDiscard, gitLog, gitStatus } from './git.js';
+import { gitBranches, gitCommit, gitDiscard, gitLog, gitShow, gitStatus, gitSwitch } from './git.js';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -279,7 +279,13 @@ export default function jam(options = {}) {
 
           // git (status / log / commit / discard) for the editor's Git panel
           if (route === 'git/status' && req.method === 'GET') return send(res, 200, await gitStatus(root));
-          if (route === 'git/log' && req.method === 'GET') return send(res, 200, await gitLog(root, Number(url.searchParams.get('limit') ?? 30)));
+          if (route === 'git/log' && req.method === 'GET') return send(res, 200, await gitLog(root, Number(url.searchParams.get('limit') ?? 30), url.searchParams.get('all') === '1'));
+          if (route === 'git/branches' && req.method === 'GET') return send(res, 200, await gitBranches(root));
+          if (route === 'git/switch' && req.method === 'POST') {
+            const { name, create } = JSON.parse((await readBody(req)).toString('utf8'));
+            return send(res, 200, { ok: true, branch: await gitSwitch(root, name, !!create) });
+          }
+          if (route === 'git/show' && req.method === 'GET') return send(res, 200, await gitShow(root, url.searchParams.get('hash')));
           if (route === 'git/commit' && req.method === 'POST') {
             const { message, files } = JSON.parse((await readBody(req)).toString('utf8'));
             return send(res, 200, { ok: true, hash: await gitCommit(root, message, files) });

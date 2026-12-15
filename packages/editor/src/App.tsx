@@ -11,6 +11,7 @@ import { FileSystem } from './panels/FileSystem';
 import { PipelinePanel } from './panels/PipelinePanel';
 import { OutputPanel, StatsPanel, TunablesPanel } from './panels/BottomPanels';
 import { GitPanel } from './panels/GitPanel';
+import { GitHistory } from './panels/GitHistory';
 import { useGit } from './git';
 import { ACTIONS, prettyCombo, rebind, resetKeymap, comboFromEvent } from './shortcuts';
 import { newScene, play, redo, reloadViewport, saveAll, screenshot, stepFrame, togglePause, undo } from './actions';
@@ -31,10 +32,11 @@ const components: Record<string, React.FunctionComponent<IDockviewPanelProps>> =
   tunables: () => <TunablesPanel />,
   stats: () => <StatsPanel />,
   git: () => <GitPanel />,
+  githistory: () => <GitHistory />,
 };
 
 const theme = { name: 'godot', className: 'dockview-theme-godot' };
-const PANEL_TITLES: Record<string, string> = { scene: 'Scene', filesystem: 'FileSystem', viewport: 'Viewport', inspector: 'Inspector', pipeline: 'Pipeline', output: 'Output', tunables: 'Tunables', stats: 'Stats', git: 'Git' };
+const PANEL_TITLES: Record<string, string> = { scene: 'Scene', filesystem: 'FileSystem', viewport: 'Viewport', inspector: 'Inspector', pipeline: 'Pipeline', output: 'Output', tunables: 'Tunables', stats: 'Stats', git: 'Git', githistory: 'History' };
 /** core docks can't be closed (Godot docks have no close button) */
 const CORE = new Set(['scene', 'viewport', 'inspector']);
 function DockTab(props: IDockviewPanelHeaderProps) {
@@ -53,6 +55,7 @@ function defaultLayout(api: DockviewApi) {
   api.addPanel({ id: 'tunables', component: 'tunables', title: 'Tunables', position: { referencePanel: 'output', direction: 'within' } });
   api.addPanel({ id: 'stats', component: 'stats', title: 'Stats', position: { referencePanel: 'output', direction: 'within' } });
   api.addPanel({ id: 'git', component: 'git', title: 'Git', position: { referencePanel: 'filesystem', direction: 'within' }, inactive: true });
+  api.addPanel({ id: 'githistory', component: 'githistory', title: 'History', position: { referencePanel: 'output', direction: 'within' }, inactive: true });
   api.getPanel('filesystem')?.api.setActive();
   api.getPanel('output')?.api.setActive();
   api.getPanel('inspector')?.api.setActive();
@@ -87,8 +90,11 @@ export function App() {
       }
     }
     if (!ok) defaultLayout(e.api);
-    // layouts saved before the Git panel existed: add it as a tab beside FileSystem
-    else if (!e.api.getPanel('git') && e.api.getPanel('filesystem')) e.api.addPanel({ id: 'git', component: 'git', title: 'Git', position: { referencePanel: 'filesystem', direction: 'within' }, inactive: true });
+    else {
+      // layouts saved before the Git panels existed: add them as tabs
+      if (!e.api.getPanel('git') && e.api.getPanel('filesystem')) e.api.addPanel({ id: 'git', component: 'git', title: 'Git', position: { referencePanel: 'filesystem', direction: 'within' }, inactive: true });
+      if (!e.api.getPanel('githistory') && e.api.getPanel('output')) e.api.addPanel({ id: 'githistory', component: 'githistory', title: 'History', position: { referencePanel: 'output', direction: 'within' }, inactive: true });
+    }
     e.api.onDidLayoutChange(() => localStorage.setItem(LAYOUT_KEY, JSON.stringify(e.api.toJSON())));
   };
 

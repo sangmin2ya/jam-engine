@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { api, type GitFile, type GitFileStatus } from '../api';
 import { getGit, refreshGit, useGit } from '../git';
-import { openScene, refreshFiles, saveAll } from '../actions';
-import { isAnyDirty, toast } from '../store';
+import { openScene, refreshFiles, saveAll, stop } from '../actions';
+import { getState, isAnyDirty, toast } from '../store';
 import { Icon } from '../ui/Icon';
 import { useMenu } from '../ui/fields';
 import { t } from '../i18n';
@@ -18,7 +18,7 @@ export const GIT_LETTER: Record<GitFileStatus, { letter: string; color: string; 
 
 const TEMPLATE_HINT = t('feat: 주 작업') + '\n\n' + t('- 세부작업');
 
-function ago(unix: number) {
+export function ago(unix: number) {
   const s = Math.max(0, Date.now() / 1000 - unix);
   if (s < 60) return t('방금');
   if (s < 3600) return t('{n}분 전', { n: Math.floor(s / 60) });
@@ -27,9 +27,70 @@ function ago(unix: number) {
   return new Date(unix * 1000).toLocaleDateString();
 }
 
+const openHistory = () => import('../App').then((m) => m.focusPanel('githistory'));
+
+/**
+ * switch (or create) a branch. Files on disk change, so unsaved editor work is saved first
+ * and the editor reloads afterwards to pick up the other branch's scenes, pipeline and tunables.
+ */
+export async function switchBranch(name: string, create = false) {
+  if (isAnyDirty()) {
+    if (!confirm(t('에디터에 저장하지 않은 변경이 있습니다. 저장하고 브랜치를 바꿀까요?'))) return;
+    await saveAll();
+  }
+  if (getState().playing) await stop();
+  try {
+    const { branch } = await api.gitSwitch(name, create);
+    sessionStorage.setItem('jam.git.switched', branch);
+    (window as any).__jamSkipUnloadGuard = true;
+    location.reload();
+  } catch (e: any) {
+    toast(t('브랜치 전환 실패: ') + e.message);
+    refreshGit(true);
+  }
+}
+
+function BranchPicker({ onClose }: { onClose: () => void }) {
+  const branches = useGit((s) => s.branches);
+  const [q, setQ] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const f = q.trim().toLowerCase();
+  const localNames = new Set(branches.local.map((b) => b.name));
+  const remotes = branches.remote.filter((r) => !localNames.has(r.name.slice(r.name.indexOf('/') + 1)));
+  const create = async () => {
+    const name = prompt(t('새 브랜치 이름 (현재 커밋에서 만듭니다)'), q.trim() || 'feat/');
+    if (name?.trim()) await switchBranch(name.trim(), true);
+  };
+  return (
+    <div className="git-branches" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="search">
+        <Icon name="search" size={12} />
+        <input ref={input} autoFocus placeholder={t('브랜치 검색')} value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <button className="git-branch-row create" onClick={create}><Icon name="plus" size={12} /> {t('새 브랜치 만들기…')}</button>
+      <div className="git-branch-group">{t('로컬')}</div>
+      {branches.local.filter((b) => !f || b.name.toLowerCase().includes(f)).map((b) => (
+        <button key={b.name} className={'git-branch-row' + (b.name === branches.current ? ' current' : '')} disabled={b.name === branches.current} onClick={() => switchBranch(b.name)} title={b.upstream ? `${b.name} → ${b.upstream}` : b.name}>
+          {b.name === branches.current ? <Icon name="check" size={12} /> : <Icon name="git-branch" size={12} />}
+          <span className="git-branch-name">{b.name}</span>
+          <span className="git-branch-time">{ago(b.time)}</span>
+        </button>
+      ))}
+      {remotes.length > 0 && <div className="git-branch-group">{t('원격')}</div>}
+      {remotes.filter((b) => !f || b.name.toLowerCase().includes(f)).map((b) => (
+        <button key={b.name} className="git-branch-row" onClick={() => switchBranch(b.name)} title={t('로컬 브랜치를 만들어 전환합니다')}>
+          <Icon name="cloud" size={12} />
+          <span className="git-branch-name">{b.name}</span>
+          <span className="git-branch-time">{ago(b.time)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function GitPanel() {
   const status = useGit((s) => s.status);
-  const log = useGit((s) => s.log);
+  const [picker, setPicker] = useState(false);
   const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -99,13 +160,18 @@ export function GitPanel() {
   return (
     <div className="panel git-panel">
       <div className="panel-toolbar git-head">
-        <Icon name="git-branch" size={14} />
-        <span className="git-branch" title={status.upstream ? `${status.branch ?? 'HEAD'} → ${status.upstream}` : status.branch ?? ''}>{status.branch ?? t('(분리된 HEAD)')}</span>
+        <button className={'git-branch-btn' + (picker ? ' open' : '')} title={t('브랜치 전환') + (status.upstream ? `\n${status.branch ?? 'HEAD'} → ${status.upstream}` : '')} onClick={() => setPicker(!picker)}>
+          <Icon name="git-branch" size={14} />
+          <span className="git-branch">{status.branch ?? t('(분리된 HEAD)')}</span>
+          <Icon name={picker ? 'chevron-up' : 'chevron-down'} size={12} />
+        </button>
         {status.ahead > 0 && <span className="git-ab" title={t('push하지 않은 커밋')}>↑{status.ahead}</span>}
         {status.behind > 0 && <span className="git-ab" title={t('pull하지 않은 커밋')}>↓{status.behind}</span>}
         <span className="grow" />
+        <button className="icon-btn" title={t('커밋 기록·브랜치 그래프 열기')} onClick={() => openHistory()}><Icon name="git-graph" /></button>
         <button className="icon-btn" title={t('새로고침')} onClick={() => refreshGit(true)}><Icon name="refresh-cw" /></button>
       </div>
+      {picker && <BranchPicker onClose={() => setPicker(false)} />}
 
       <div className="git-body">
         <div className="git-section-title">
@@ -152,18 +218,9 @@ export function GitPanel() {
           </button>
         </div>
 
-        <div className="git-section-title">{t('최근 커밋')}</div>
-        <div className="git-log">
-          {log.map((c) => (
-            <div key={c.hash} className="git-commit-row" title={`${c.subject}${c.body ? '\n\n' + c.body : ''}\n\n${c.hash}\n${c.author} · ${new Date(c.time * 1000).toLocaleString()}`}>
-              <span className="git-subject">{c.subject}</span>
-              <span className="git-meta">
-                <code>{c.short}</code> {c.author} · {ago(c.time)}
-              </span>
-            </div>
-          ))}
-          {!log.length && <div className="git-empty">{t('아직 커밋이 없습니다')}</div>}
-        </div>
+        <button className="btn small git-history-btn" onClick={() => openHistory()}>
+          <Icon name="git-graph" size={13} /> {t('커밋 기록·브랜치 그래프 열기')}
+        </button>
       </div>
       {menu.el}
     </div>

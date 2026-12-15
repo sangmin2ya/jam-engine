@@ -15,13 +15,33 @@ export interface GitFile {
   from?: string;
 }
 export type GitStatus = { repo: false } | { repo: true; branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFile[] };
+export interface GitRef {
+  name: string;
+  kind: 'head' | 'branch' | 'remote' | 'tag';
+}
 export interface GitCommit {
   hash: string;
   short: string;
+  parents: string[];
   author: string;
   time: number;
   subject: string;
   body: string;
+  refs: GitRef[];
+}
+export interface GitCommitDetail {
+  hash: string;
+  parents: string[];
+  author: string;
+  email: string;
+  time: number;
+  message: string;
+  files: { path: string; outside: boolean; status: string; from?: string }[];
+}
+export interface GitBranches {
+  current: string | null;
+  local: { name: string; upstream: string | null; time: number }[];
+  remote: { name: string; time: number }[];
 }
 
 const H = { 'x-jam-editor': '1' };
@@ -60,7 +80,11 @@ export const api = {
     await check(await fetch('/__jam/api/presets?name=' + encodeURIComponent(name), { method: 'PUT', headers: H, body: JSON.stringify(data, null, 2) }));
   },
   gitStatus: async () => (await check(await fetch('/__jam/api/git/status'))).json() as Promise<GitStatus>,
-  gitLog: async (limit = 30) => (await check(await fetch('/__jam/api/git/log?limit=' + limit))).json() as Promise<GitCommit[]>,
+  gitLog: async (limit = 30, all = false) => (await check(await fetch(`/__jam/api/git/log?limit=${limit}&all=${all ? 1 : 0}`))).json() as Promise<GitCommit[]>,
+  gitShow: async (hash: string) => (await check(await fetch('/__jam/api/git/show?hash=' + encodeURIComponent(hash)))).json() as Promise<GitCommitDetail>,
+  gitBranches: async () => (await check(await fetch('/__jam/api/git/branches'))).json() as Promise<GitBranches>,
+  gitSwitch: async (name: string, create = false) =>
+    (await check(await fetch('/__jam/api/git/switch', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, create }) }))).json() as Promise<{ branch: string }>,
   gitCommit: async (message: string, files: string[]) =>
     (await check(await fetch('/__jam/api/git/commit', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ message, files }) }))).json() as Promise<{ hash: string }>,
   gitDiscard: async (files: string[]) => {
