@@ -27,6 +27,11 @@ export interface PassDefinition {
   setUniforms?: (uniforms: Record<string, { value: any }>, params: Record<string, any>) => void;
   /** extra uniforms not derived from params */
   extraUniforms?: Record<string, { value: any }>;
+  /**
+   * draw an inverted hull into the scene target right after the scene render (outline mode "hull").
+   * width is in target pixels when pixels is true, otherwise in world units.
+   */
+  sceneHull?: (params: Record<string, any>) => { color: string; width: number; pixels: boolean } | null;
 }
 
 const passRegistry = new Map<string, PassDefinition>();
@@ -90,42 +95,77 @@ definePass({
   renderScale: (p) => 1 / Math.max(1, Math.round(p.pixelSize)),
 });
 
+const OUTLINE_MODES = ['edges', 'silhouette', 'expand', 'hull'];
+
 definePass({
   name: 'outline',
   label: 'Outline',
-  description: 'Depth edges draw an outer outline, normal edges draw inner highlight/shadow lines.',
+  description:
+    'edges: depth + normal edges, inner lines too. silhouette: only the outermost contour against the background. ' +
+    'expand: a round stroke grown outward from every nearer object. hull: inverted hull, meshes pushed out along their normals and drawn back-face only.',
   needsDepth: true,
   needsNormal: true,
   params: {
+    mode: prop.enum(OUTLINE_MODES, 'edges', { tooltip: 'edges · silhouette (outermost only) · expand (grow outward) · hull (extrude along normals)' }),
     outlineColor: prop.color('#14101e'),
-    outlineStrength: prop.number(1, { min: 0, max: 1, step: 0.01 }),
-    depthThreshold: prop.number(0.05, { min: 0, max: 1, step: 0.005, tooltip: 'relative depth jump to count as an edge' }),
+    outlineStrength: prop.number(1, { min: 0, max: 1, step: 0.01, when: { mode: ['edges', 'silhouette', 'expand'] } }),
+    thickness: prop.number(1, { min: 1, max: 8, step: 1, tooltip: 'pixels (of the pixelated image when Pixelate is on)' }),
+    depthThreshold: prop.number(0.05, { min: 0, max: 1, step: 0.005, tooltip: 'relative depth jump to count as an edge', when: { mode: ['edges', 'expand'] } }),
+    hullSpace: prop.enum(['pixels', 'world'], 'pixels', { tooltip: 'pixels: constant width on screen · world: width in world units (thinner far away)', when: { mode: ['hull'] } }),
+    hullWidth: prop.number(0.03, { min: 0, max: 1, step: 0.005, tooltip: 'world units', when: { mode: ['hull'], hullSpace: ['world'] } }),
     innerStrength: prop.number(0.2, { min: -1, max: 1, step: 0.01, tooltip: '+ brighten / - darken creases' }),
     normalThreshold: prop.number(0.4, { min: 0, max: 2, step: 0.01 }),
-    thickness: prop.number(1, { min: 1, max: 4, step: 1 }),
   },
+  sceneHull: (p) =>
+    p.mode === 'hull' ? { color: p.outlineColor, pixels: p.hullSpace !== 'world', width: p.hullSpace === 'world' ? p.hullWidth : p.thickness } : null,
   fragment: /* glsl */ `
+    bool isBackground(vec2 uv) { return texture2D(tDepth, uv).x >= 0.99999; }
     void main() {
       vec4 base = texture2D(tDiffuse, vUv);
-      vec2 px = thickness / resolution;
+      vec2 texel = 1.0 / resolution;
       float d = linearDepth(vUv);
       vec3 n = readNormal(vUv);
-      float dEdge = 0.0;
+      bool bg = isBackground(vUv);
+      float edge = 0.0;
+      if (mode == 0) {
+        // nearer pixel of a depth jump draws the line (sits on the object)
+        vec2 px = thickness * texel;
+        vec2 offs[4];
+        offs[0] = vec2(px.x, 0.0); offs[1] = vec2(-px.x, 0.0); offs[2] = vec2(0.0, px.y); offs[3] = vec2(0.0, -px.y);
+        for (int i = 0; i < 4; i++) {
+          float dn = linearDepth(vUv + offs[i]);
+          if ((dn - d) / max(d, 1e-4) > depthThreshold) edge = 1.0;
+        }
+      } else if (mode == 1 || mode == 2) {
+        // round kernel: background (silhouette) or farther pixels (expand) next to an object get the stroke
+        float r = thickness + 0.5;
+        for (int y = -8; y <= 8; y++) {
+          for (int x = -8; x <= 8; x++) {
+            vec2 o = vec2(float(x), float(y));
+            if (dot(o, o) > r * r || (x == 0 && y == 0)) continue;
+            vec2 uv = vUv + o * texel;
+            if (isBackground(uv)) continue;
+            if (mode == 1) { if (bg) edge = 1.0; }
+            else if (bg || (d - linearDepth(uv)) / max(d, 1e-4) > depthThreshold) edge = 1.0;
+          }
+        }
+      }
+      // inner creases (all modes)
       float nEdge = 0.0;
-      vec2 offs[4];
-      offs[0] = vec2(px.x, 0.0); offs[1] = vec2(-px.x, 0.0); offs[2] = vec2(0.0, px.y); offs[3] = vec2(0.0, -px.y);
-      for (int i = 0; i < 4; i++) {
-        float dn = linearDepth(vUv + offs[i]);
-        // only the nearer pixel draws the outline (outline sits on the object, not behind it)
-        dEdge = max(dEdge, clamp((dn - d) / max(d, 1e-4) - depthThreshold, 0.0, 1.0) > 0.0 ? 1.0 : 0.0);
-        vec3 nn = readNormal(vUv + offs[i]);
-        // crease: neighbour faces away and is not much farther away
-        float nd = distance(n, nn);
-        float bias = dot(nn - n, vec3(1.0, 1.0, 1.0)) ;
-        if (nd > normalThreshold && abs(dn - d) / max(d, 1e-4) < depthThreshold && bias > 0.0) nEdge = 1.0;
+      if (!bg && innerStrength != 0.0) {
+        // same sampling as before the modes existed, so saved 'edges' pipelines look identical
+        vec2 px = (mode == 0 ? thickness : 1.0) * texel;
+        float dt = mode == 0 || mode == 2 ? depthThreshold : 0.05;
+        vec2 offs[4];
+        offs[0] = vec2(px.x, 0.0); offs[1] = vec2(-px.x, 0.0); offs[2] = vec2(0.0, px.y); offs[3] = vec2(0.0, -px.y);
+        for (int i = 0; i < 4; i++) {
+          vec3 nn = readNormal(vUv + offs[i]);
+          float dn = linearDepth(vUv + offs[i]);
+          if (distance(n, nn) > normalThreshold && abs(dn - d) / max(d, 1e-4) < dt && dot(nn - n, vec3(1.0)) > 0.0) nEdge = 1.0;
+        }
       }
       vec3 col = base.rgb;
-      if (dEdge > 0.0) col = mix(col, outlineColor, outlineStrength);
+      if (edge > 0.0) col = mix(col, outlineColor, outlineStrength);
       else if (nEdge > 0.0) col = innerStrength >= 0.0 ? mix(col, vec3(1.0), innerStrength) : mix(col, vec3(0.0), -innerStrength);
       gl_FragColor = vec4(col, base.a);
     }`,

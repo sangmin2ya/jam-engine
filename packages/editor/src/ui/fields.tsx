@@ -295,8 +295,13 @@ export function PropList({ schema, values, onChange, onAction, idPrefix }: {
   const tabs = groups.filter((g) => g.tab);
   const activeTab = tab ?? tabs[0]?.name ?? null;
 
+  // props with `when` only show while the props they depend on have one of the listed values
+  const current = (key: string) => values?.[key] ?? schema.find(([k]) => k === key)?.[1].default;
+  const visible = (d: PropDef) =>
+    !d.when || Object.entries(d.when).every(([key, want]) => (Array.isArray(want) ? want : [want]).includes(current(key)));
   const renderItems = (items: [string, PropDef][]) =>
     items.map(([k, d]) => {
+      if (!visible(d)) return null;
       if (d.kind === 'button')
         return (
           <div className="prop-row" key={k}>

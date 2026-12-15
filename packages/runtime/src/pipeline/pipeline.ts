@@ -1,4 +1,7 @@
 import {
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
   Camera,
   Color,
   DepthTexture,
@@ -28,6 +31,39 @@ import type { PassData, PipelineData } from '../types';
 const VERT = /* glsl */ `
   varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+/** inverted hull: meshes pushed out along their normals, back faces only, in the outline colour */
+const HULL_VERT = /* glsl */ `
+  #include <common>
+  #include <morphtarget_pars_vertex>
+  #include <skinning_pars_vertex>
+  attribute vec3 hullNormal;
+  uniform float hullWidth;
+  uniform bool hullPixels;
+  uniform vec2 hullRes;
+  void main() {
+    #include <beginnormal_vertex>
+    // smoothed normals: with flat-shaded (low-poly) meshes the hull would otherwise split at every hard edge
+    objectNormal = hullNormal;
+    #include <morphnormal_vertex>
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <defaultnormal_vertex>
+    #include <begin_vertex>
+    #include <morphtarget_vertex>
+    #include <skinning_vertex>
+    #include <project_vertex>
+    vec3 n = normalize(transformedNormal);
+    if (hullPixels) {
+      // constant width on screen: push the clip-space position along the projected normal
+      vec2 dir = (projectionMatrix * vec4(n, 0.0)).xy;
+      float len = length(dir);
+      if (len > 1e-5) gl_Position.xy += dir / len * hullWidth * 2.0 / hullRes * gl_Position.w;
+    } else {
+      mvPosition.xyz += n * hullWidth;
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  }`;
 
 const COMMON = /* glsl */ `
   uniform sampler2D tDiffuse;
@@ -87,6 +123,13 @@ export class RenderPipeline {
   private decodeMat: ShaderMaterial;
   private blitMat: ShaderMaterial;
   private normalMat = new MeshNormalMaterial();
+  private hullMat = new ShaderMaterial({
+    vertexShader: HULL_VERT,
+    fragmentShader: `uniform vec3 hullColor; void main() { gl_FragColor = vec4(hullColor, 1.0); }`,
+    uniforms: { hullWidth: { value: 1 }, hullPixels: { value: true }, hullRes: { value: new Vector2(1, 1) }, hullColor: { value: new Color() } },
+    side: BackSide,
+    toneMapped: false,
+  });
   private size = new Vector2();
   private time = 0;
   /** tone mapping applied by the pipeline (replaces renderer.toneMapping when passes are active) */
@@ -283,6 +326,10 @@ export class RenderPipeline {
     r.setRenderTarget(this.rtScene);
     r.clear();
     r.render(this.scene, camera);
+    for (const p of active) {
+      const hull = p.def.sceneHull?.(p.params);
+      if (hull && hull.width > 0) this.renderHull(hull, camera, w, h);
+    }
     this.smooth('scene', performance.now() - t);
     t = performance.now();
 
@@ -343,6 +390,43 @@ export class RenderPipeline {
     this.smooth('post', performance.now() - t);
   }
 
+  private renderHull(hull: { color: string; width: number; pixels: boolean }, camera: Camera, w: number, h: number) {
+    const r = this.renderer;
+    const u = this.hullMat.uniforms;
+    u.hullWidth.value = hull.width;
+    u.hullPixels.value = hull.pixels;
+    u.hullRes.value.set(w, h);
+    // the scene target is linear: Color.set converts the sRGB hex into the working colour space
+    (u.hullColor.value as Color).set(hull.color);
+    // an override material would also draw what is normally invisible (hidden materials, lines, sprites, helpers)
+    const hidden: any[] = [];
+    this.scene.traverseVisible((o: any) => {
+      if (o === this.scene || o.children.length && !o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const drawn = o.isMesh && mats.some((m: any) => m && m.visible !== false && !(m.transparent && m.opacity === 0));
+      if (drawn) ensureHullNormals(o.geometry);
+      else if (o.isMesh || o.isLine || o.isPoints || o.isSprite) hidden.push(o);
+    });
+    for (const o of hidden) o.visible = false;
+    const bg = this.scene.background;
+    const autoClear = r.autoClear;
+    const shadowAuto = r.shadowMap.autoUpdate;
+    const matrixAuto = this.scene.matrixWorldAutoUpdate;
+    this.scene.background = null;
+    this.scene.overrideMaterial = this.hullMat;
+    r.autoClear = false;
+    r.shadowMap.autoUpdate = false;
+    this.scene.matrixWorldAutoUpdate = false;
+    r.setRenderTarget(this.rtScene);
+    r.render(this.scene, camera); // depth-tested against the colour pass, so the hull only shows around objects
+    for (const o of hidden) o.visible = true;
+    this.scene.matrixWorldAutoUpdate = matrixAuto;
+    r.shadowMap.autoUpdate = shadowAuto;
+    r.autoClear = autoClear;
+    this.scene.overrideMaterial = null;
+    this.scene.background = bg;
+  }
+
   /** read the final low-res frame size (for screenshots / UI) */
   get targetSize() {
     return new Vector2(this.ping.width, this.ping.height);
@@ -360,7 +444,44 @@ export class RenderPipeline {
     this.decodeMat.dispose();
     this.blitMat.dispose();
     this.normalMat.dispose();
+    this.hullMat.dispose();
   }
+}
+
+const hullReady = new WeakSet<BufferGeometry>();
+
+/** per-vertex normals averaged over every vertex at the same position (computed once per geometry) */
+function ensureHullNormals(g: BufferGeometry) {
+  if (hullReady.has(g)) return;
+  hullReady.add(g);
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  if (!pos) return;
+  const out = new Float32Array(pos.count * 3);
+  if (!nor) {
+    g.setAttribute('hullNormal', new BufferAttribute(out, 3));
+    return;
+  }
+  const sum = new Map<string, Vector3>();
+  const key = (i: number) => `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+  const keys: string[] = [];
+  const v = new Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i);
+    keys.push(k);
+    let acc = sum.get(k);
+    if (!acc) sum.set(k, (acc = new Vector3()));
+    acc.add(v.fromBufferAttribute(nor as any, i));
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const n = sum.get(keys[i])!;
+    v.copy(n).normalize();
+    if (v.lengthSq() === 0) v.fromBufferAttribute(nor as any, i);
+    out[i * 3] = v.x;
+    out[i * 3 + 1] = v.y;
+    out[i * 3 + 2] = v.z;
+  }
+  g.setAttribute('hullNormal', new BufferAttribute(out, 3));
 }
 
 function structuredCloneUniforms(u?: Record<string, { value: any }>) {

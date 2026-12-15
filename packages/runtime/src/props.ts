@@ -33,23 +33,25 @@ export interface PropDef<T = unknown> {
   group?: string;
   /** render as tab instead of foldout */
   tab?: boolean;
+  /** show only when other props have these values, e.g. { mode: ['hull'] } (all keys must match) */
+  when?: Record<string, unknown | unknown[]>;
 }
 
 export type PropSchema = Record<string, PropDef>;
 
-type NumOpts = { min?: number; max?: number; step?: number; tooltip?: string; label?: string };
+type NumOpts = { min?: number; max?: number; step?: number; tooltip?: string; label?: string; when?: PropDef['when'] };
 
 export const prop = {
   number: (d = 0, o: NumOpts = {}): PropDef<number> => ({ kind: 'number', default: d, ...o }),
-  boolean: (d = false, o: { tooltip?: string; label?: string } = {}): PropDef<boolean> => ({ kind: 'boolean', default: d, ...o }),
-  string: (d = '', o: { tooltip?: string; label?: string } = {}): PropDef<string> => ({ kind: 'string', default: d, ...o }),
-  color: (d = '#ffffff', o: { tooltip?: string; label?: string } = {}): PropDef<string> => ({ kind: 'color', default: d, ...o }),
+  boolean: (d = false, o: { tooltip?: string; label?: string; when?: PropDef['when'] } = {}): PropDef<boolean> => ({ kind: 'boolean', default: d, ...o }),
+  string: (d = '', o: { tooltip?: string; label?: string; when?: PropDef['when'] } = {}): PropDef<string> => ({ kind: 'string', default: d, ...o }),
+  color: (d = '#ffffff', o: { tooltip?: string; label?: string; when?: PropDef['when'] } = {}): PropDef<string> => ({ kind: 'color', default: d, ...o }),
   vec2: (d: [number, number] = [0, 0], o: NumOpts = {}): PropDef<[number, number]> => ({ kind: 'vec2', default: d, ...o }),
   vec3: (d: [number, number, number] = [0, 0, 0], o: NumOpts = {}): PropDef<[number, number, number]> => ({ kind: 'vec3', default: d, ...o }),
-  enum: <T extends string>(options: T[], d?: T, o: { tooltip?: string; label?: string } = {}): PropDef<T> => ({ kind: 'enum', options, default: (d ?? options[0]) as T, ...o }),
+  enum: <T extends string>(options: T[], d?: T, o: { tooltip?: string; label?: string; when?: PropDef['when'] } = {}): PropDef<T> => ({ kind: 'enum', options, default: (d ?? options[0]) as T, ...o }),
   /** reference to another scene node (stores node id) */
-  node: (o: { tooltip?: string; label?: string } = {}): PropDef<string | null> => ({ kind: 'node', default: null, ...o }),
-  asset: (assetKind: 'model' | 'texture' | 'prefab' | 'palette', d: string | null = null, o: { tooltip?: string; label?: string } = {}): PropDef<string | null> => ({ kind: 'asset', assetKind, default: d, ...o }),
+  node: (o: { tooltip?: string; label?: string; when?: PropDef['when'] } = {}): PropDef<string | null> => ({ kind: 'node', default: null, ...o }),
+  asset: (assetKind: 'model' | 'texture' | 'prefab' | 'palette', d: string | null = null, o: { tooltip?: string; label?: string; when?: PropDef['when'] } = {}): PropDef<string | null> => ({ kind: 'asset', assetKind, default: d, ...o }),
   /** inspector button that calls `this[action]()` on the component */
   button: (action: string, label?: string): PropDef<null> => ({ kind: 'button', default: null, action, label }),
   /** starts a foldout group (or a tab with {tab:true}) for the following props */
