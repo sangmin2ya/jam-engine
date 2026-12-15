@@ -13,6 +13,9 @@ import { OutputPanel, StatsPanel, TunablesPanel } from './panels/BottomPanels';
 import { ACTIONS, prettyCombo, rebind, resetKeymap, comboFromEvent } from './shortcuts';
 import { newScene, play, redo, reloadViewport, saveAll, screenshot, stepFrame, togglePause, undo } from './actions';
 import { LOCALES, lang, setLang, t } from './i18n';
+import logoMark from './assets/logo-mark.svg';
+import logoFull from './assets/logo.svg';
+import runtimePkg from '../../runtime/package.json';
 
 const LAYOUT_KEY = 'jam-editor:layout:v2';
 
@@ -63,6 +66,7 @@ export function App() {
   const floating = useEditor((s) => s.floating);
   const toast = useEditor((s) => s.toast);
   const showSettings = useEditor((s) => s.showSettings);
+  const showInfo = useEditor((s) => s.showInfo);
   const playing = useEditor((s) => s.playing);
 
   const onReady = (e: DockviewReadyEvent) => {
@@ -91,6 +95,7 @@ export function App() {
       {floating.map((f) => <FloatingComponent key={f.id} {...f} />)}
       {toast && <div className="toast">{toast}</div>}
       {showSettings && <SettingsDialog />}
+      {showInfo && <InfoDialog />}
     </div>
   );
 }
@@ -134,13 +139,14 @@ function TopBar() {
   return (
     <div className="topbar">
       <div className="topbar-left">
-        <span className="logo"><Icon name="box" size={16} /> jam</span>
+        <button className="logo" title={t('정보')} onClick={() => setState({ showInfo: true })}><img src={logoMark} alt="JAM ENGINE" /></button>
         {(['scene', 'edit', 'window'] as const).map((k) => (
           <button key={k} className={'menu-btn' + (menu.openKey === k ? ' open' : '')} onClick={(e) => menu.toggle(e, menus[k](), k)} onMouseEnter={hoverSwitch(k)}>
             {{ scene: t('씬'), edit: t('편집'), window: t('창') }[k]}
           </button>
         ))}
         <button className="menu-btn" onClick={() => setState({ showSettings: true })}>{t('도움말')}</button>
+        <button className="menu-btn" onClick={() => setState({ showInfo: true })}>{t('정보')}</button>
       </div>
 
       <div className="topbar-center">
@@ -198,6 +204,39 @@ function StatusBar() {
       {s.selection.length > 0 && <><span className="sep">|</span><span>{t('{n}개 선택', { n: s.selection.length })}</span></>}
       <span className="grow" />
       {s.dirty && <span className="dirty-note">{t('저장 안 됨: {files}', { files: s.dirty })}</span>}
+    </div>
+  );
+}
+
+const REPO = 'https://github.com/sangmin2ya/jam-engine';
+
+function InfoDialog() {
+  const close = () => setState({ showInfo: false });
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+  return (
+    <div className="modal-backdrop" onPointerDown={close}>
+      <div className="modal info-modal" onPointerDown={(e) => e.stopPropagation()}>
+        <button className="icon-btn info-close" onClick={close}><Icon name="x" /></button>
+        <img className="info-logo" src={logoFull} alt="JAM ENGINE" />
+        <p className="info-desc">
+          {t('three.js 프로토타입을 위한 경량 엔진과 브라우저 에디터.')}
+          <br />
+          {t('배치, 후처리, 수치를 코드 대신 에디터에서 조정하고 그대로 Vite로 빌드합니다.')}
+        </p>
+        <table className="info-table">
+          <tbody>
+            <tr><td>{t('버전')}</td><td>{runtimePkg.version}</td></tr>
+            <tr><td>{t('라이선스')}</td><td><a href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noreferrer">MIT License</a></td></tr>
+            <tr><td>{t('만든 사람')}</td><td><a href="https://github.com/sangmin2ya" target="_blank" rel="noreferrer">sangmin2ya</a></td></tr>
+            <tr><td>{t('연락처')}</td><td><a href="mailto:netboy0524@gmail.com">netboy0524@gmail.com</a></td></tr>
+            <tr><td>GitHub</td><td><a href={REPO} target="_blank" rel="noreferrer">github.com/sangmin2ya/jam-engine</a></td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

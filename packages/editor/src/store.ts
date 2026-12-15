@@ -117,6 +117,7 @@ export interface EditorState {
   hierarchyFilter: string;
   nodeBookmarks: string[];
   showSettings: boolean;
+  showInfo: boolean;
   toast: string | null;
 }
 
@@ -181,6 +182,7 @@ export const useEditor = create<EditorState>(() => ({
   hierarchyFilter: '',
   nodeBookmarks: [],
   showSettings: false,
+  showInfo: false,
   toast: null,
 }));
 

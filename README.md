@@ -2,6 +2,8 @@
   <img src="docs/logo.svg" alt="JAM ENGINE" width="488">
 </p>
 
+<p align="center"><b>한국어</b> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   three.js 프로토타입을 위한 경량 엔진과 브라우저 에디터.<br>
   배치, 후처리, 수치를 코드 대신 에디터에서 조정하고 그대로 Vite로 빌드함.

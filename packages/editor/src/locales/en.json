@@ -274,5 +274,12 @@
   "스크린샷 (F12, Game 해상도로 screenshots/에 저장)": "Screenshot (F12, saved to screenshots/ at Game resolution)",
   "회전 (°)": "Rotate (°)",
   "원본 | 파이프라인": "Original | Pipeline",
-  "우클릭+휠로 비행 속도 조절": "Right-click + wheel to change fly speed"
+  "우클릭+휠로 비행 속도 조절": "Right-click + wheel to change fly speed",
+  "정보": "Info",
+  "three.js 프로토타입을 위한 경량 엔진과 브라우저 에디터.": "A lightweight engine and browser editor for three.js prototypes.",
+  "배치, 후처리, 수치를 코드 대신 에디터에서 조정하고 그대로 Vite로 빌드합니다.": "Tune layout, post-processing and values in the editor instead of code, then build with Vite as usual.",
+  "버전": "Version",
+  "라이선스": "License",
+  "만든 사람": "Author",
+  "연락처": "Contact"
 }

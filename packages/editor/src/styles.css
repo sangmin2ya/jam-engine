@@ -79,7 +79,9 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .topbar-left, .topbar-right { display: flex; align-items: center; gap: 2px; flex: 1; }
 .topbar-right { justify-content: flex-end; gap: 10px; }
 .topbar-center { display: flex; justify-content: center; }
-.logo { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--accent); margin-right: 10px; letter-spacing: 0.3px; }
+.logo { display: inline-flex; align-items: center; margin: 0 10px 0 0; padding: 4px; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+.logo:hover { background: var(--bg3, rgba(255,255,255,0.06)); }
+.logo img { display: block; height: 15px; image-rendering: pixelated; }
 .menu-btn { background: none; border: 0; padding: 5px 10px; border-radius: var(--radius); cursor: pointer; color: var(--text); }
 .menu-btn:hover { background: var(--bg4); }
 .workspace-tabs { display: flex; gap: 2px; }
@@ -410,3 +412,14 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .seg-btn { background: none; border: 0; color: var(--text-dim); padding: 3px 12px; border-radius: 3px; cursor: pointer; font: inherit; }
 .seg-btn:hover { color: var(--text); }
 .seg-btn.active { background: var(--accent); color: #fff; }
+
+/* info dialog */
+.info-modal { width: 560px; max-width: calc(100vw - 40px); padding: 28px 32px 24px; position: relative; align-items: center; text-align: center; }
+.info-close { position: absolute; top: 10px; right: 10px; }
+.info-logo { width: 100%; max-width: 488px; height: auto; display: block; margin: 0 auto 16px; image-rendering: pixelated; }
+.info-desc { margin: 0 0 18px; color: var(--text-dim); line-height: 1.6; }
+.info-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
+.info-table td { padding: 6px 4px; border-top: 1px solid var(--line); }
+.info-table td:first-child { color: var(--text-dim); width: 110px; }
+.info-table a { color: var(--accent); text-decoration: none; }
+.info-table a:hover { text-decoration: underline; }
