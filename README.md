@@ -108,3 +108,15 @@ attach({ scene, camera, renderer });
     <td width="50%"><img src="docs/images/play.png" alt="플레이 모드와 프로파일러"></td>
   </tr>
 </table>
+
+---
+
+## 사용 라이브러리
+
+| 용도 | 라이브러리 |
+|---|---|
+| 렌더링 | [three.js](https://threejs.org/) |
+| 개발 서버 · 빌드 | [Vite](https://vite.dev/) |
+| 에디터 UI | [React](https://react.dev/), [dockview](https://dockview.dev/), [zustand](https://zustand.docs.pmnd.rs/), [Lucide](https://lucide.dev/) |
+| 언어 | [TypeScript](https://www.typescriptlang.org/) |
+| 테스트 | [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) |

@@ -108,3 +108,15 @@ attach({ scene, camera, renderer });
     <td width="50%"><img src="docs/images/play-en.png" alt="Play mode and profiler"></td>
   </tr>
 </table>
+
+---
+
+## Built with
+
+| Purpose | Libraries |
+|---|---|
+| Rendering | [three.js](https://threejs.org/) |
+| Dev server · build | [Vite](https://vite.dev/) |
+| Editor UI | [React](https://react.dev/), [dockview](https://dockview.dev/), [zustand](https://zustand.docs.pmnd.rs/), [Lucide](https://lucide.dev/) |
+| Language | [TypeScript](https://www.typescriptlang.org/) |
+| Testing | [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) |
