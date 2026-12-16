@@ -34,6 +34,22 @@ The sample game runs at `localhost:5173` and the editor at `localhost:5173/__edi
 
 > Requires Node.js 20.19+, three 0.170+ and Vite 8.
 
+### Windows launcher
+
+Double-click `JamEngine.bat` in the cloned folder. It installs and builds what is missing, then opens a menu. It works regardless of the PowerShell execution policy or `&&` support.
+
+```
+  [1] MyGame      C:\...\MyGame      ← projects you have opened (projects.local.json, not committed)
+  [N] New project
+  [C] Connect an existing three.js project
+  [S] Open the sample
+  [U] Update the engine (git pull → npm install → rebuild editor)
+```
+
+- Drop a project folder onto `JamEngine.bat` to connect and open it directly
+- Opens the Node.js download page if Node is missing or too old; rebuilds the editor when its source changed
+- If the engine folder moves, the link is repaired the next time a project is opened
+
 ---
 
 ## Features
