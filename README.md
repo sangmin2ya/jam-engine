@@ -34,6 +34,22 @@ npm run dev
 
 > Node.js 20.19 이상, three 0.170 이상, Vite 8 필요.
 
+### Windows 런처
+
+받은 폴더에서 `JamEngine.bat`을 더블클릭하면 설치·빌드를 알아서 하고 메뉴가 열림. PowerShell 실행 정책이나 `&&` 문제와 상관없이 동작함.
+
+```
+  [1] MyGame      C:\...\MyGame      ← 연 적 있는 프로젝트 (projects.local.json, 커밋되지 않음)
+  [N] 새 프로젝트 만들기
+  [C] 기존 three.js 프로젝트 연결
+  [S] 샘플 열기
+  [U] 엔진 업데이트 (git pull → npm install → 에디터 재빌드)
+```
+
+- 프로젝트 폴더를 `JamEngine.bat` 위로 끌어다 놓으면 바로 연결해서 엶
+- Node.js가 없거나 오래됐으면 설치 페이지를 띄움. 에디터 소스가 바뀌면 다음 실행 때 다시 빌드함
+- 엔진 폴더를 옮기면 다음에 프로젝트를 열 때 연결을 자동으로 다시 잡음
+
 ---
 
 ## 특징
